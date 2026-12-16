@@ -31,7 +31,7 @@ Just started. There's no code yet, so now is the best time to weigh in on how it
 
 ## Get involved
 
-The community drives this project, and anyone can contribute.
+The community helps shape this project, and anyone can contribute.
 
 [Open an issue](https://github.com/getlowarc/kacp-replacement/issues) to suggest a feature, talk
 through a design, or say what you'd like to work on. Pull requests
