@@ -35,6 +35,10 @@ The community helps shape this project, and anyone can contribute.
 through a design, or say what you'd like to work on. Pull requests
 are welcome too: point them at the `development` branch. `main` only takes changes from there.
 
+## License
+
+Copyright (c) 2026 Nolan Baxter. Licensed under the [GNU AGPL v3.0](LICENSE).
+
 ---
 
 Not affiliated with or endorsed by Khan Academy.
