@@ -1,0 +1,23 @@
+name: Main only from development
+
+# pull_request_target runs the trusted copy of this file, so a pull request can't edit the check
+# to pass itself. Never check out or run pull request code here.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  from-development:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}:${{ github.event.pull_request.head.ref }}
+          ALLOWED: ${{ github.repository }}:development
+        run: |
+          if [ "$SOURCE" != "$ALLOWED" ]; then
+            echo "::error::main only takes changes from development. Point this pull request at development instead."
+            exit 1
+          fi

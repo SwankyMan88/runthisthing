@@ -35,7 +35,7 @@ The community drives this project, and anyone can contribute.
 
 [Open an issue](https://github.com/getlowarc/kacp-replacement/issues) to suggest a feature, talk
 through a design, or say what you'd like to work on. Pull requests
-are welcome too.
+are welcome too: point them at the `development` branch. `main` only takes changes from there.
 
 ---
 
