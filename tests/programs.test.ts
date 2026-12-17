@@ -11,6 +11,7 @@ import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
 import { reports } from "../src/server/routes/reports.ts";
+import { notifications } from "../src/server/routes/notifications.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
 
@@ -35,7 +36,7 @@ async function start() {
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), reports(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), reports(fakeD1(db), who), notifications(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -515,5 +516,38 @@ test("moderators", async () => {
   assert.deepEqual([(await list()).data.length, (await call("GET", "/" + program)).status], [0, 404]);
   assert.deepEqual(db.prepare("SELECT kind, outcome, closed_by FROM reports ORDER BY id").all().map((r: any) => Object.values(r).join(" ")),
     ["comment removed c", "comment removed c", "post kept c", "person removed c", "program removed c"]);
+  close();
+});
+
+test("notifications", async () => {
+  const { call, db, close } = await start();
+  const notes = async (who = "a") => (await call("GET", "/notifications", who)).data.map((n: any) => `${n.name} ${n.kind}${n.new ? " new" : ""}`);
+  const unread = async (who = "a") => (await call("GET", "/me", who)).data.unread;
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id;
+  const post = (await call("POST", "/posts", "a", { text: "hi" })).data.id;
+  assert.deepEqual([(await call("GET", "/notifications", "")).status, await notes(), await unread()], [401, [], 0]);
+
+  await call("PUT", "/people/orbitkid/follow", "b", { level: 1 });
+  await call("POST", `/${program}/fork`, "b", { name: "y", files });
+  const top = (await call("POST", `/${program}/comments`, "b", { text: "nice" })).data.id;
+  await call("POST", `/${program}/comments`, "a", { text: "thanks", parent: top });
+  await call("POST", `/${program}/comments`, "c", { text: "me too", parent: top }); // you replied in it, so you hear about it
+  await call("POST", `/posts/${post}/comments`, "c", { text: "hey" });
+  await call("POST", `/${program}/comments`, "a", { text: "my own" });
+  const mine = (await call("POST", "/", "b", { name: "z", files })).data.id;
+  await call("POST", `/${mine}/developers`, "b", { name: "orbitkid" });
+  db.exec("UPDATE follows SET created = 1; UPDATE programs SET created = 2 WHERE forked_from IS NOT NULL"); // so the order doesn't tie
+
+  assert.deepEqual(await notes(), ["mossy invite new", "newperson comment new", "newperson reply new", "mossy comment new", "mossy fork new", "mossy follow new"]);
+  assert.deepEqual([await unread(), await notes("b"), await unread("c")], [6, ["newperson reply new", "orbitkid reply new"], 0]);
+
+  await call("POST", "/notifications/seen", "a", {});
+  await call("PATCH", `/${program}/comments/${top}`, "a", { muted: true });
+  await call("PATCH", `/posts/${post}`, "a", { muted: true });
+  await call("POST", `/${program}/comments`, "b", { text: "muted", parent: top });
+  await call("POST", `/posts/${post}/comments`, "b", { text: "muted too" });
+  await call("PUT", "/people/newperson/block", "a", {});
+  await call("POST", `/${program}/comments`, "b", { text: "again" });
+  assert.deepEqual([await unread(), (await notes()).slice(0, 3)], [1, ["mossy comment new", "mossy invite", "mossy comment"]]);
   close();
 });

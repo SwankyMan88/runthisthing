@@ -1,0 +1,50 @@
+// Notifications aren't saved anywhere, they're worked out from follows, forks, invites and comments.
+// ponytail: runs the whole query each time, save them in a table once it gets slow
+import type { D1Database } from "@cloudflare/workers-types";
+import { Router, type Request } from "express";
+
+// ?1 is you. Leaves out yourself, people you blocked, and muted posts and threads
+export const notes = `
+  SELECT * FROM (
+    SELECT 'follow' AS kind, f.created AS at, f.person AS who, NULL AS program, NULL AS post, NULL AS comment FROM follows f WHERE f.follows = ?1
+    UNION ALL
+    SELECT 'fork', p.created, p.owner, p.id, NULL, NULL FROM programs p JOIN developers d ON d.program = p.forked_from AND d.person = ?1
+    UNION ALL
+    SELECT 'invite', i.created, p.owner, p.id, NULL, NULL FROM invites i JOIN programs p ON p.id = i.program WHERE i.person = ?1
+    UNION ALL
+    SELECT 'comment', c.created, c.author, c.program, c.post, c.id FROM comments c
+      WHERE c.parent IS NULL AND c.deleted = 0
+        AND (c.program IN (SELECT program FROM developers WHERE person = ?1) OR c.post IN (SELECT id FROM posts WHERE author = ?1))
+    UNION ALL
+    SELECT 'reply', c.created, c.author, c.program, c.post, c.id FROM comments c JOIN comments t ON t.id = c.parent
+      WHERE c.deleted = 0 AND (t.author = ?1 OR EXISTS (SELECT 1 FROM comments o WHERE o.parent = t.id AND o.author = ?1 AND o.created < c.created))
+        AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = t.id)
+  ) WHERE who <> ?1
+    AND who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
+    AND coalesce(post, 0) NOT IN (SELECT post FROM muted_posts WHERE person = ?1)`;
+
+export const unread = async (db: D1Database, me: string) =>
+  (await db.prepare(`SELECT count(*) AS n FROM (${notes}) WHERE at > (SELECT seen FROM people WHERE id = ?1)`).bind(me).first<{ n: number }>())?.n ?? 0;
+
+export function notifications(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
+  const router = Router();
+
+  router.get("/notifications", async (req, res) => {
+    const me = await userId(req);
+    if (!me) return void res.status(401).json({ error: "Sign in to see notifications." });
+    const { results } = await db.prepare(`
+      SELECT n.kind, n.at, n.program, n.post, n.comment, o.name, p.name AS programName,
+        substr(c.text, 1, 140) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
+      FROM (${notes}) n JOIN people o ON o.id = n.who
+        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment
+      ORDER BY n.at DESC LIMIT 50`).bind(me).all();
+    res.json(results);
+  });
+
+  router.post("/notifications/seen", async (req, res) => {
+    await db.prepare("UPDATE people SET seen = ? WHERE id = ?").bind(Date.now(), await userId(req) ?? "").run();
+    res.json({});
+  });
+
+  return router;
+}

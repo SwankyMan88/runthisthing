@@ -54,7 +54,10 @@ const header = user => `<header class="header">
     <a class="btn btn-icon phone" href="#search" aria-label="Search">${icon("search")}</a>
     <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="program.html?new"><span>${icon("plus")}New program</span></a>
     ${user ? `<a class="btn btn-main btn-icon phone" href="program.html?new" aria-label="New program">${icon("plus")}</a>
-    <button class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${user.unread}</span>` : ""}</button>
+    <details class="more notes" id="notes">
+      <summary class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${Math.min(user.unread, 99)}</span>` : ""}</summary>
+      <div id="notes-list" aria-live="polite"></div>
+    </details>
     <details class="more" id="you">
       <summary class="btn btn-icon" aria-label="You">${user.img ? `<img class="avatar" src="${user.img}" alt="">` : `<span class="avatar">${user.name[0].toUpperCase()}</span>`}</summary>
       <div>
@@ -174,6 +177,16 @@ const show = (who, page) => {
   const programs = user?.programs;
   $("header").innerHTML = header(user);
   side.innerHTML = sidebar(user, programs, page);
+  if ($("notes")) $("notes").ontoggle = async () => {
+    if (!$("notes").open) return;
+    const list = user.real ? await (await fetch("/api/notifications")).json() : [];
+    $("notes-list").innerHTML = Array.isArray(list) && list.length ? list.map(note).join("") : `<p class="quiet">Nothing yet.</p>`;
+    if (!user.unread) return;
+    user.unread = 0;
+    $("notes").querySelector(".badge")?.remove();
+    $("notes").firstElementChild.ariaLabel = "Notifications";
+    if (user.real) fetch("/api/notifications/seen", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  };
   if ($("sign-out")) $("sign-out").onclick = async () => {
     if (user.real) await fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     location.href = "account.html";
@@ -207,9 +220,23 @@ const show = (who, page) => {
   list();
 };
 
+const note = n => {
+  const who = `<b>${esc(n.name)}</b>`, on = n.program ? `<b>${esc(n.programName)}</b>` : "a post";
+  const [did, to] = {
+    follow: [`${who} followed you`, `me.html?${encodeURIComponent(n.name)}`],
+    fork: [`${who} forked ${on}`, `program.html?${n.program}`],
+    invite: [`${who} invited you to ${on}`, "news.html"],
+    comment: [`${who} commented on ${n.program ? on : "your post"}`],
+    reply: [`${who} replied on ${on}`],
+  }[n.kind];
+  const link = to ?? (n.program ? `program.html?${n.program}&discussion#comment-${n.comment}` : `news.html#comment-${n.comment}`);
+  return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
+};
+
 // TODO: Teams and Settings pages
-addEventListener("click", e => { if ($("you") && !$("you").contains(e.target)) $("you").open = false; });
-addEventListener("keydown", e => { if (e.key === "Escape" && $("you")?.open) { $("you").open = false; $("you").firstElementChild.focus(); } });
+const menus = ["you", "notes"];
+addEventListener("click", e => menus.forEach(m => { if ($(m) && !$(m).contains(e.target)) $(m).open = false; }));
+addEventListener("keydown", e => menus.forEach(m => { if (e.key === "Escape" && $(m)?.open) { $(m).open = false; $(m).firstElementChild.focus(); } }));
 
 side.onclose = sync;
 side.onclick = e => e.target === side && side.matches(":modal") && side.close();

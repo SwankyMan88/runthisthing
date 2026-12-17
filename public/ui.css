@@ -731,3 +731,14 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .profile-bio, .profile-stats { margin-top: 8px; }
   .post-card { width: min(180px, 100%); }
 }
+
+/* notifications */
+.notes > div { width: min(360px, calc(100vw - 16px)); max-height: min(480px, 70dvh); overflow-y: auto; }
+.notes > div > p { margin: 8px; }
+.note { display: grid; padding: 8px; border-radius: 4px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.note:hover { background: var(--hover); }
+.note.new { box-shadow: inset 3px 0 var(--select); }
+.note .cut { white-space: nowrap; }
+@media (max-width: 480px) {
+  .notes > div { position: fixed; top: 52px; right: 8px; left: 8px; width: auto; }
+}
