@@ -13,8 +13,6 @@
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main class="program">
     <div id="profile"></div>
-    <p class="quiet">Not part of the page:</p>
-    <button class="btn btn-second" id="out"><span>Sign out</span></button>
   </main>
   </div>
 
@@ -28,8 +26,6 @@
     const name = decodeURIComponent(location.search.slice(1)) || me.name;
     if (!name) location.replace("account.html");
     show(me);
-    $("out").hidden = !me.signedIn;
-    $("out").onclick = async () => { await api("/auth/sign-out", {}); location.href = "account.html"; };
 
     const { data, error } = await api("/people/" + encodeURIComponent(name));
     if (error) $("profile").textContent = error;

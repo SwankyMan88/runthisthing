@@ -33,6 +33,11 @@ document.body.insertAdjacentHTML("afterbegin", `<svg style="display: none">
   <symbol id="history" viewBox="0 0 24 24"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></symbol>
   <symbol id="scale" viewBox="0 0 24 24"><path d="M7 20l10 0"/><path d="M6 6l6 -1l6 1"/><path d="M12 3l0 17"/><path d="M9 12l-3 -6l-3 6a3 3 0 0 0 6 0"/><path d="M21 12l-3 -6l-3 6a3 3 0 0 0 6 0"/></symbol>
   <symbol id="file-text" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></symbol>
+  <symbol id="users-group" viewBox="0 0 24 24"><path d="M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1"/><path d="M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M17 10h2a2 2 0 0 1 2 2v1"/><path d="M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M3 13v-1a2 2 0 0 1 2 -2h2"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></symbol>
+  <symbol id="logout" viewBox="0 0 24 24"><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/></symbol>
 </svg>`);
 
 const $ = id => document.getElementById(id);
@@ -50,7 +55,16 @@ const header = user => `<header class="header">
     <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="program.html?new"><span>${icon("plus")}New program</span></a>
     ${user ? `<a class="btn btn-main btn-icon phone" href="program.html?new" aria-label="New program">${icon("plus")}</a>
     <button class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${user.unread}</span>` : ""}</button>
-    <a class="btn btn-icon" href="${user.real ? "me" : "profile"}.html" aria-label="Your profile">${user.img ? `<img class="avatar" src="${user.img}" alt="">` : `<span class="avatar">${user.name[0].toUpperCase()}</span>`}</a>` :
+    <details class="more" id="you">
+      <summary class="btn btn-icon" aria-label="You">${user.img ? `<img class="avatar" src="${user.img}" alt="">` : `<span class="avatar">${user.name[0].toUpperCase()}</span>`}</summary>
+      <div>
+        <a class="btn" href="${user.real ? "me" : "profile"}.html"><span>${icon("user")}<span class="cut">${esc(user.name)}</span></span></a>
+        <a class="btn" href="#"><span>${icon("users-group")}Teams</span></a>
+        <a class="btn" href="#"><span>${icon("settings")}Settings</span></a>
+        ${user.moderator ? `<a class="btn" href="reports.html"><span>${icon("shield")}Reports</span></a>` : ""}
+        <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>
+      </div>
+    </details>` :
     `<a class="btn" href="account.html"><span>Sign in</span></a>
     <a class="btn btn-main" href="account.html?up"><span>Sign up</span></a>`}
   </div>
@@ -160,6 +174,10 @@ const show = (who, page) => {
   const programs = user?.programs;
   $("header").innerHTML = header(user);
   side.innerHTML = sidebar(user, programs, page);
+  if ($("sign-out")) $("sign-out").onclick = async () => {
+    if (user.real) await fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    location.href = "account.html";
+  };
 
   $("menu").onclick = () => {
     if (small.matches) { side.close(); side.showModal(); }
@@ -188,6 +206,10 @@ const show = (who, page) => {
   if ($("find")) $("find").oninput = () => { max = 5; list(); };
   list();
 };
+
+// TODO: Teams and Settings pages
+addEventListener("click", e => { if ($("you") && !$("you").contains(e.target)) $("you").open = false; });
+addEventListener("keydown", e => { if (e.key === "Escape" && $("you")?.open) { $("you").open = false; $("you").firstElementChild.focus(); } });
 
 side.onclose = sync;
 side.onclick = e => e.target === side && side.matches(":modal") && side.close();
