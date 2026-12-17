@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Every button in every state. Not part of the live site. Icons are from tabler/tabler-icons (MIT) -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI test</title>
+  <link rel="stylesheet" href="../public/ui.css">
+  <style>
+    main { max-width: 900px; margin: auto; padding: 24px 16px; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 18px; margin-top: 32px; }
+    .scroll { overflow-x: auto; }
+    td, th { padding: 6px 12px 6px 4px; text-align: left; font-size: 14px; font-weight: normal; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .status { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+    svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="player-play" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 4v16l13 -8l-13 -8"/></symbol>
+    <symbol id="git-fork" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
+    <symbol id="circle-x" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M10 10l4 4m0 -4l-4 4"/></symbol>
+    <symbol id="alert-triangle" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"/><path d="M12 16h.01"/></symbol>
+    <symbol id="info-circle" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></symbol>
+    <symbol id="circle-check" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/></symbol>
+  </svg>
+  <main>
+    <h1>UI test</h1>
+    <div class="row" id="theme">
+      <button class="btn is-selected" data-theme=""><span>System</span></button>
+      <button class="btn" data-theme="light"><span>Light</span></button>
+      <button class="btn" data-theme="dark"><span>Dark</span></button>
+    </div>
+
+    <h2>Text</h2>
+    <p>Standard text is for most things.</p>
+    <p class="quiet">Quiet text is for dates, counts and small details.</p>
+
+    <h2>Buttons</h2>
+    <div class="scroll"><table id="states"></table></div>
+
+    <h2>Try it</h2>
+    <p class="quiet">Click one, or use Tab to see the keyboard outline.</p>
+    <div class="row" id="tabs"></div>
+    <p><button class="btn btn-main can-load" id="load"><span><svg><use href="#player-play"/></svg>Run</span></button></p>
+
+    <h2>Status</h2>
+    <p class="status" style="color: var(--danger)"><svg><use href="#circle-x"/></svg>Error: x is not defined</p>
+    <p class="status" style="color: var(--warning)"><svg><use href="#alert-triangle"/></svg>Warning: this program is slow</p>
+    <p class="status" style="color: var(--info)"><svg><use href="#info-circle"/></svg>Info: forked from another program</p>
+    <p class="status" style="color: var(--good)"><svg><use href="#circle-check"/></svg>Saved</p>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const kinds = { Main: ["btn-main", "player-play", "Run"], Secondary: ["btn-second", "git-fork", "Fork"], Ghost: ["", "git-fork", "Fork"], Danger: ["btn-danger", "trash", "Delete"] };
+    const states = ["normal", "hovered", "pressed", "selected", "disabled", "loading"];
+
+    const button = ([kind, icon, label], state) =>
+      `<button class="btn ${kind} can-load is-${state}" ${state === "disabled" || state === "loading" ? "disabled" : ""}><span><svg><use href="#${icon}"/></svg>${label}</span></button>`;
+
+    // selected only makes sense on secondary and ghost, green on green wouldn't show
+    $("states").innerHTML = `<tr><th></th>${states.map(s => `<th class="quiet">${s}</th>`).join("")}</tr>` +
+      Object.entries(kinds).map(([name, k]) => `<tr><th>${name}</th>${states.map(s =>
+        `<td>${s === "selected" && /main|danger/.test(k[0]) ? "" : button(k, s)}</td>`).join("")}</tr>`).join("");
+
+    $("tabs").innerHTML = ["Run", "Code", "Docs", "Community", "Forks", "Developers"]
+      .map((t, i) => `<button class="btn ${i ? "" : "is-selected"}"><span>${t}</span></button>`).join("");
+
+    const pick = (row, then) => row.onclick = e => {
+      const b = e.target.closest(".btn");
+      if (!b) return;
+      row.querySelector(".is-selected").classList.remove("is-selected");
+      b.classList.add("is-selected");
+      then?.(b);
+    };
+    pick($("tabs"));
+    pick($("theme"), b => document.documentElement.dataset.theme = b.dataset.theme);
+
+    $("load").onclick = e => {
+      const b = e.currentTarget;
+      b.disabled = b.classList.toggle("is-loading", true);
+      setTimeout(() => b.disabled = b.classList.toggle("is-loading", false), 3000);
+    };
+  </script>
+</body>
+</html>
