@@ -255,3 +255,22 @@ test("thumbs-up", async () => {
   assert.deepEqual(await look("b"), [1, false]);
   close();
 });
+
+test("Community", async () => {
+  const { call, db, close } = await start();
+  const add = (id: string, created: number) => db.prepare("INSERT INTO programs (id, owner, name, created) VALUES (?, 'a', ?, ?)").run(id, id, created);
+  const like = (id: string, person: string, created: number) => db.prepare("INSERT INTO likes (program, person, created) VALUES (?, ?, ?)").run(id, person, created);
+  const list = async (query: string) => { const { programs, more } = (await call("GET", "/?" + query)).data; return [programs.map((p: any) => p.id).join(" "), more]; };
+  const now = Date.now(), old = now - 30 * 86400000;
+  add("classic", 1); add("again", 2); add("new", 3);
+  like("classic", "b", old); like("classic", "c", old); like("again", "b", now);
+  assert.deepEqual(await list("sort=trending"), ["again new classic", false]);
+  assert.deepEqual(await list("sort=recent"), ["new again classic", false]);
+  assert.deepEqual(await list("sort=top"), ["classic again new", false]);
+  assert.deepEqual(await list("sort=constructor&page=-1"), ["again new classic", false]);
+
+  for (let i = 0; i < 22; i++) add("more" + i, 10 + i);
+  assert.equal((await list("sort=recent"))[1], true);
+  assert.deepEqual(await list("sort=recent&page=1"), ["classic", false]);
+  close();
+});

@@ -1,7 +1,7 @@
 // Profiles, and who's signed in
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { img } from "./programs.ts";
+import { card, img } from "./programs.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
 
@@ -45,12 +45,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         (SELECT count(*) FROM comments WHERE author = people.id AND deleted = 0) AS comments
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that name." });
-    const { results: programs } = await db.prepare(`
-      SELECT id, name, updated, ${img}, (SELECT name FROM people WHERE id = p.owner) AS by,
-        (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
-        (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
-        (SELECT count(*) FROM developers WHERE program = p.id) AS developers
-      FROM programs p WHERE id IN (SELECT program FROM developers WHERE person = ?) ORDER BY updated DESC`).bind(who.id!).all();
+    const { results: programs } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(who.id!).all();
     delete who.id;
     res.json({ who, programs });
   });

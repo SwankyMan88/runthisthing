@@ -82,7 +82,7 @@
           $("screen").innerHTML = `
             ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by <a href="me.html?${p.fromBy}">${p.fromBy}</a></p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
             ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="quiet">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
-          if (forks.length) cardGrid($("sort"), $("forks"), forks.map(f => [f.name, f.by, f.likes, f.forks, f.developers, f.img, f.id]), { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12);
+          if (forks.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere(forks.map(toCard), { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12));
           else $("first-fork").onclick = forkIt;
         } else if (tab === "suggestions") {
           const { listSuggestions, openSuggestion } = await import("/src/client/program/suggestions.ts");

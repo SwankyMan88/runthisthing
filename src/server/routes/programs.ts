@@ -11,6 +11,17 @@ const addFiles = "INSERT INTO files (program, path, text) SELECT ?1, key, value 
 
 /** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
 export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
+/** What a program card shows, for p */
+export const card = `p.id, p.name, p.updated, ${img}, (SELECT name FROM people WHERE id = p.owner) AS by,
+  (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
+  (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
+  (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
+
+const week = 7 * 86400000, perPage = 24;
+// TODO: Trending and Top look at every program. Save the totals once that's slow
+const trending = "(SELECT count(*) FROM likes WHERE program = p.id AND created > ?1) DESC,";
+const sorts = new Map<unknown, string>([["recent", ""], ["top", "likes DESC,"]]);
+
 // a bad picture just gets skipped, it's not worth losing a save over
 const thumbFrom = (body: any): string | null => typeof body?.thumb === "string" && body.thumb.length < 400_000 && /^\/9j\/[\w+/]+=*$/.test(body.thumb) ? body.thumb : null;
 
@@ -50,6 +61,14 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       db.prepare("INSERT INTO thumbnails (program, jpeg) SELECT ?1, ?2 WHERE ?2 IS NOT NULL").bind(id, thumb),
     ]);
     res.status(201).json({ id, updated: now });
+  });
+
+  router.get("/", async (req, res) => {
+    const sort = sorts.get(req.query.sort) ?? trending;
+    const page = Math.min(Math.max(Math.trunc(Number(req.query.page)) || 0, 0), 1000);
+    const { results } = await db.prepare(`SELECT ${card} FROM programs p ORDER BY ${sort} p.created DESC, p.id LIMIT ?2 OFFSET ?3`)
+      .bind(Date.now() - week, perPage + 1, page * perPage).all();
+    res.json({ programs: results.slice(0, perPage), more: results.length > perPage });
   });
 
   router.get("/invites", async (req, res) => {
@@ -102,12 +121,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.get("/:id/forks", async (req, res) => {
-    const { results } = await db.prepare(`
-      SELECT p.id, p.name, p.updated, ${img}, o.name AS by,
-        (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
-        (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
-        (SELECT count(*) FROM developers WHERE program = p.id) AS developers
-      FROM programs p JOIN people o ON o.id = p.owner WHERE p.forked_from = ? ORDER BY p.updated DESC LIMIT 500`).bind(req.params.id).all();
+    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.forked_from = ? ORDER BY p.updated DESC LIMIT 500`).bind(req.params.id).all();
     res.json(results);
   });
 

@@ -84,28 +84,38 @@ const card = ([name, by, likes, forks, devs, img, id], state = "normal") => `<ar
   </div>
 </article>`;
 
-const cardGrid = (row, box, all, sorts, step) => {
-  box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more"><span>Show more</span></button>`;
+// load(sort, page) gives back { programs, more }, or nothing if it didn't work
+const cardGrid = (row, box, sorts, load) => {
+  box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more can-load" hidden><span>Show more</span></button>`;
   const [cards, more] = box.children;
-  let max, sorted;
-  const list = () => {
-    cards.innerHTML = sorted.slice(0, max).map(p => card(p)).join("");
-    more.hidden = sorted.length <= max;
+  let sort, page, seen, latest;
+  const next = async () => {
+    const mine = latest = {};
+    more.classList.add("is-loading");
+    const got = await load(sort, page);
+    if (latest !== mine) return; // you picked another sort since
+    more.classList.remove("is-loading");
+    if (!got) return;
+    more.hidden = !got.more;
+    if (!page) { cards.replaceChildren(); seen = new Set(); }
+    // the list can move while you read it, so skip ones you already have
+    const fresh = got.programs.filter(p => !p[6] || !seen.has(p[6]));
+    for (const p of fresh) seen.add(p[6]);
+    const from = cards.children.length;
+    cards.insertAdjacentHTML("beforeend", fresh.map(p => card(p)).join(""));
+    if (page++) cards.children[from]?.querySelector("a").focus({ preventScroll: true }); // keyboards carry on from the new ones
   };
-  const sort = by => { sorted = all.toSorted(sorts[by]); max = step; list(); };
-  row.innerHTML = Object.keys(sorts).map((by, i) => `<button class="btn${i ? "" : " is-selected"}" value="${by}" aria-pressed="${!i}"><span>${by}</span></button>`).join("");
+  const start = by => { sort = by; page = 0; return next(); };
+  row.innerHTML = sorts.map((by, i) => `<button class="btn${i ? "" : " is-selected"}" value="${by}" aria-pressed="${!i}"><span>${by}</span></button>`).join("");
   pick(row, b => {
     for (const other of row.children) other.ariaPressed = other === b;
-    sort(b.value);
+    start(b.value);
   });
-  more.onclick = () => {
-    const from = max;
-    max += step;
-    list();
-    cards.children[from].querySelector("a").focus({ preventScroll: true }); // keyboards carry on from the new ones
-  };
-  sort(Object.keys(sorts)[0]);
+  more.onclick = next;
+  return start(sorts[0]);
 };
+const sortHere = (all, sorts, step) => (by, page) => ({ programs: all.toSorted(sorts[by]).slice(page * step, (page + 1) * step), more: all.length > (page + 1) * step });
+const toCard = p => [p.name, p.by, p.likes, p.forks, p.developers, p.img, p.id];
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const ago = date => {
