@@ -6,7 +6,8 @@
   height: max(420px, 100dvh - 186px);
   overflow: hidden;
   border: 1px solid var(--press);
-  border-radius: 12px;
+  border-radius: 3px;
+  border-color: var(--border);
 }
 
 .icon-box { display: contents; }
@@ -85,7 +86,8 @@
 
 .menu .btn { justify-items: start; width: 100%; min-height: 30px; }
 
-.ask { max-width: 360px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; }
+.ask { max-width: 360px; padding: 20px; border: 1px solid var(--border); border-radius: 3px;
+  border-color: var(--border); background: var(--bg); color: inherit; }
 .ask::backdrop { background: rgb(0 0 0 / .6); }
 .ask p { margin: 0 0 16px; overflow-wrap: anywhere; }
 .ask form { display: flex; justify-content: end; gap: 8px; }

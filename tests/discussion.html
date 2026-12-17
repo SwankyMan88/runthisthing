@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- The Discussion screen with fake comments. Not part of the live site -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discussion screen test</title>
+  <link rel="stylesheet" href="../public/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div class="under-tabs discussion" id="page"></div>
+
+    <p class="quiet">Test versions, not part of the page:</p>
+    <div class="program-do" id="try">
+      <button class="btn is-selected" value="some"><span>Comments</span></button>
+      <button class="btn" value="none"><span>No comments</span></button>
+      <button class="btn" value="out"><span>Signed out</span></button>
+    </div>
+  </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    programTop("Discussion", "Rock Dodge");
+
+    // fake comments, delete later. [name, hours ago, likes, text, replies]
+    const h = n => new Date(Date.now() - n * 3600000);
+    const all = [
+      ["mossy", 3, 41, "The rocks speed up way too fast after 30 points. Maybe ramp it slower?", [
+        ["pixelfern", 2, 12, "Good call, I'll try making it go up every 50 instead."],
+        ["mossy", 1, 3, "Nice, thanks!"]]],
+      ["orbitkid", 26, 18, "How did you get the triangle to follow the mouse so smoothly? Mine jitters.", [
+        ["pixelfern", 25, 9, "I just set x to clientX in onpointermove and draw every frame. Check the Code tab, it's in game.js."]]],
+      ["pebble", 30, 22, "Is anyone else getting stuck at around 80 points? It feels impossible after that.", [
+        ["mossy", 29, 6, "Yeah, the rocks basically fill the screen by then."],
+        ["orbitkid", 29, 4, "I got to 112 by staying near the edges. The rocks spawn less there."],
+        ["pebble", 28, 2, "Oh, I didn't notice that. Trying it now."],
+        ["pixelfern", 27, 15, "That's a bug, spawns are supposed to be even across the screen. I'll fix it."],
+        ["orbitkid", 27, 3, "Noooo, my strategy"],
+        ["newperson", 26, 5, "Could you add a hard mode that keeps the edge thing on purpose?"],
+        ["pixelfern", 25, 8, "Ha, sure. Hard mode with the old spawns it is."],
+        ["pebble", 24, 1, "Made it to 95 with the edge trick before the fix. Good enough for me."]]],
+      ["newperson", 5, 2, "first program I've played on here, it's fun", []],
+      ["someone-with-a-very-long-username-that-keeps-going", 24 * 6, 7, "Would be cool if there was a high score that saved between runs. You could use localStorage for that.", []],
+    ].map(([name, hrs, likes, text, replies]) => ({ name, date: h(hrs), likes, text, replies: replies.map(([n, r, l, t]) => ({ name: n, date: h(r), likes: l, text: t })) }));
+
+    const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+    const comment = (c, reply) => `<li class="comment">
+      <span class="avatar" aria-hidden="true">${c.name[0].toUpperCase()}</span>
+      <div class="comment-body">
+        <p class="comment-head"><a class="cut" href="#creator">${c.name}</a>${c.name === "pixelfern" ? `<span class="tag">Owner</span>` : ""}<span class="quiet">${ago(c.date)}</span></p>
+        <p>${esc(c.text)}</p>
+        <div class="comment-do">
+          <button class="btn" aria-pressed="false"><span>${icon("thumb-up")}<span>${c.likes}</span></span></button>
+          ${reply ? "" : `<button class="btn reply" aria-expanded="false"><span>Reply</span></button>`}
+          ${c.replies?.length ? `<button class="btn show-replies" aria-expanded="false"><span>${icon("chevron-down")}<span>${replyCount(c.replies.length)}</span></span></button>` : ""}
+        </div>
+        ${c.replies?.length ? `<ul class="comments" hidden>${c.replies.map(r => comment(r, true)).join("")}${threadEnd}</ul>` : ""}
+      </div>
+    </li>`;
+
+    // shown under long threads so you can reply or close them without scrolling back up
+    const threadEnd = `<li class="thread-end"><div class="comment-do"><button class="btn reply" aria-expanded="false"><span>Reply</span></button><button class="btn hide-thread"><span>${icon("chevron-down")}<span>Hide replies</span></span></button></div></li>`;
+    const replyCount = n => `${n} ${n === 1 ? "reply" : "replies"}`;
+    const showReplies = (body, on) => {
+      const ul = body.querySelector(":scope > .comments"), b = body.querySelector(".show-replies");
+      if (!ul || !b) return;
+      ul.hidden = !on;
+      b.ariaExpanded = on;
+      b.querySelector("span span").textContent = on ? "Hide replies" : replyCount(ul.querySelectorAll(":scope > .comment").length);
+    };
+
+    const box = (signedIn, label = "Add a comment") => signedIn
+      ? `<form class="comment-box"><textarea aria-label="${label}" placeholder="${label}" rows="3"></textarea><div><button class="btn btn-main"><span>Comment</span></button></div></form>`
+      : `<p><a href="#signup">Sign up</a> or <a href="#login">log in</a> to join the discussion.</p>`;
+
+    let sort = "top";
+    const open = kind => {
+      show(kind === "out" ? "out" : "user");
+      const list = kind === "none" ? [] : [...all].sort(sort === "top" ? (a, b) => b.likes - a.likes : (a, b) => b.date - a.date);
+      $("page").innerHTML = `
+        ${box(kind !== "out")}
+        ${list.length ? `<div class="tabs" id="sort"><button class="btn ${sort === "top" ? "is-selected" : ""}" value="top"><span>Top</span></button><button class="btn ${sort === "recent" ? "is-selected" : ""}" value="recent"><span>Recent</span></button></div>
+        <ul class="comments">${list.map(c => comment(c)).join("")}</ul>`
+        : `<p class="quiet">No comments yet. Say what you think!</p>`}`;
+      if ($("sort")) pick($("sort"), b => { sort = b.value; open(kind); });
+
+      const page = $("page");
+      page.onsubmit = e => {
+        e.preventDefault();
+        const t = e.target.querySelector("textarea");
+        if (!t.value.trim()) return;
+        const c = { name: "orbitkid", date: new Date(), likes: 0, text: t.value.trim() };
+        const li = document.createElement("div");
+        li.innerHTML = comment(c, e.target.dataset.reply);
+        const into = e.target.dataset.reply ? e.target.closest(".comment-body") : null;
+        let ul = into ? into.querySelector(":scope > .comments") : page.querySelector(".comments");
+        if (!ul) { ul = document.createElement("ul"); ul.className = "comments"; if (into) ul.innerHTML = threadEnd; (into || page).append(ul); page.querySelector(":scope > p.quiet")?.remove(); }
+        into ? ul.querySelector(":scope > .thread-end").before(li.firstElementChild) : ul.prepend(li.firstElementChild);
+        if (into) {
+          e.target.remove();
+          for (const r of into.querySelectorAll(".reply")) r.ariaExpanded = false;
+          if (!into.querySelector(".show-replies")) into.querySelector(".comment-do").insertAdjacentHTML("beforeend", `<button class="btn show-replies"><span>${icon("chevron-down")}<span></span></span></button>`);
+          showReplies(into, true);
+        } else t.value = "";
+      };
+      page.onclick = e => {
+        const b = e.target.closest(".comment-do .btn");
+        if (!b) return;
+        if (b.classList.contains("reply")) {
+          const body = b.closest(".thread-end") || b.closest(".comment-body");
+          if (kind === "out") return location.hash = "signup";
+          const old = body.querySelector(":scope > .comment-box");
+          b.ariaExpanded = !old;
+          if (old) return old.remove();
+          b.parentElement.insertAdjacentHTML("afterend", box(true, "Write a reply"));
+          const f = body.querySelector(":scope > .comment-box");
+          f.dataset.reply = "1";
+          f.querySelector(".btn span").textContent = "Reply";
+          f.querySelector("textarea").focus();
+          return;
+        }
+        if (b.classList.contains("hide-thread")) {
+          const body = b.closest(".comment-body");
+          showReplies(body, false);
+          return body.closest(".comment").scrollIntoView({ block: "nearest" });
+        }
+        if (b.classList.contains("show-replies")) return showReplies(b.closest(".comment-body"), b.ariaExpanded !== "true");
+        const on = b.classList.toggle("is-selected");
+        b.ariaPressed = on;
+        const n = b.querySelector("span span");
+        n.textContent = +n.textContent + (on ? 1 : -1);
+      };
+    };
+    pick($("try"), b => open(b.value));
+    open("some");
+  </script>
+</body>
+</html>
