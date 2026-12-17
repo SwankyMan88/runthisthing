@@ -1,8 +1,8 @@
-// Making, opening, saving and forking programs
+// Making, opening, saving and forking programs, and suggesting changes to them
 import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type Request } from "express";
-import { filesError } from "../../client/editor/files.ts";
+import { filesError, sameFiles } from "../../client/editor/files.ts";
 
 const biggest = 1_000_000;
 
@@ -11,7 +11,7 @@ const addFiles = "INSERT INTO files (program, path, text) SELECT ?1, key, value 
 
 export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
-  router.use(json({ limit: "2mb" }));
+  router.use(json({ limit: "3mb" }));
 
   const nameFrom = (body: any) => {
     const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -19,8 +19,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   };
   const named = (person: string) => db.prepare("SELECT 1 FROM people WHERE id = ?").bind(person).first();
 
-  const read = (body: any): { files?: string; error?: string } => {
-    const files = body?.files;
+  const read = (files: any): { files?: string; error?: string } => {
     if (!files || typeof files !== "object" || Array.isArray(files)) return { error: "There aren't any files." };
     const error = filesError(Object.entries(files));
     if (error) return { error };
@@ -28,13 +27,15 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     return Buffer.byteLength(text) > biggest ? { error: "That's too big. All the files together can be about 1 MB." } : { files: text };
   };
 
+  const canSave = (program: string, person?: string) => person && db.prepare("SELECT 1 FROM developers WHERE program = ? AND person = ?").bind(program, person).first();
+
   router.post("/", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
     if (!await named(person)) return void res.status(403).json({ error: "Pick a name for yourself first." });
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
-    const { files, error } = read(req.body);
+    const { files, error } = read(req.body?.files);
     if (error) return void res.status(400).json({ error });
 
     const id = randomBytes(6).toString("hex"), now = Date.now();
@@ -49,14 +50,17 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const { id } = req.params;
     const program = await db.prepare(`
       SELECT p.id, p.name, p.created, p.updated, p.owner, p.is_fork AS isFork, o.name AS by,
-        (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy
+        (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy,
+        (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
+        EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
+        (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from LEFT JOIN people fo ON fo.id = f.owner
       WHERE p.id = ?`).bind(id).first<{ owner?: string }>();
     if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     const person = await userId(req);
     const [files, developer] = await Promise.all([
       db.prepare("SELECT path, text FROM files WHERE program = ?").bind(id).all<{ path: string; text: string }>(),
-      person && db.prepare("SELECT 1 FROM developers WHERE program = ? AND person = ?").bind(id, person).first(),
+      canSave(id, person),
     ]);
     const isOwner = program.owner === person;
     delete program.owner;
@@ -73,14 +77,15 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json(results);
   });
 
-  // files are only sent if you changed something before forking
+  // files are only sent if you changed something before forking. base is what you changed, since the original might be newer by now
   router.post("/:id/fork", async (req, res) => {
     const from = req.params.id;
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to fork." });
     if (!await named(person)) return void res.status(403).json({ error: "Pick a name for yourself first." });
-    const { files, error } = req.body?.files ? read(req.body) : {};
-    if (error) return void res.status(400).json({ error });
+    const { files, error } = req.body?.files ? read(req.body.files) : {};
+    const base = files && req.body.base ? read(req.body.base) : {};
+    if (error || base.error) return void res.status(400).json({ error: error ?? base.error });
 
     const id = randomBytes(6).toString("hex"), now = Date.now();
     const copy = "INSERT INTO programs (id, owner, name, forked_from, is_fork, created, updated) SELECT ?1, ?2, name, id, 1, ?3, ?3 FROM programs WHERE id = ?4";
@@ -89,6 +94,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       db.prepare(copy).bind(id, person, now, from),
       files ? db.prepare(`${addFiles} WHERE ${exists}`).bind(id, files)
         : db.prepare(`INSERT INTO files (program, path, text) SELECT ?1, path, text FROM files WHERE program = ?2 AND ${exists}`).bind(id, from),
+      db.prepare(`INSERT INTO fork_bases (program, files) SELECT ?1, coalesce(?3, (SELECT json_group_object(path, text) FROM files WHERE program = ?2)) WHERE ${exists}`).bind(id, from, base.files ?? null),
     ]);
     if (!made!.meta.changes) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     res.status(201).json({ id, updated: now });
@@ -108,9 +114,61 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({});
   });
 
-  // base is the save you started from. If it's not the newest one, another developer or another tab saved since
+  // id is the fork. Doing it again changes the one you already sent
+  router.post("/:id/suggest", async (req, res) => {
+    const fork = req.params.id;
+    const person = await userId(req);
+    if (!await canSave(fork, person)) return void res.status(403).json({ error: "Only the fork's developers can do that." });
+    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    if (!note || note.length > 500) return void res.status(400).json({ error: "Say what you changed, in 500 letters or less." });
+
+    const from = await db.prepare(`
+      SELECT p.forked_from AS program, b.files AS base, (SELECT json_group_object(path, text) FROM files WHERE program = p.id) AS files
+      FROM programs p JOIN fork_bases b ON b.program = p.id WHERE p.id = ? AND p.forked_from IS NOT NULL`).bind(fork).first<{ program: string; base: string; files: string }>();
+    if (!from) return void res.status(400).json({ error: "The original was deleted." });
+    const map = (text: string) => new Map<string, string>(Object.entries(JSON.parse(text)));
+    if (sameFiles(map(from.base), map(from.files))) return void res.status(400).json({ error: "You haven't changed anything yet." });
+
+    const sent = await db.prepare(`
+      INSERT INTO suggestions (program, fork, person, note, files, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+      ON CONFLICT (fork) WHERE closed IS NULL DO UPDATE SET person = ?3, note = ?4, files = ?5, updated = max(?6, updated + 1) RETURNING id`)
+      .bind(from.program, fork, person, note, from.files, Date.now()).first<{ id: number }>();
+    res.status(201).json({ program: from.program, id: sent!.id });
+  });
+
+  router.get("/:id/suggestions", async (req, res) => {
+    const { results } = await db.prepare(`
+      SELECT s.id, s.note, s.updated, s.closed, s.accepted, o.name AS by FROM suggestions s JOIN people o ON o.id = s.person
+      WHERE s.program = ? ORDER BY s.closed IS NOT NULL, s.updated DESC LIMIT 500`).bind(req.params.id).all();
+    res.json(results);
+  });
+
+  router.get("/:id/suggestions/:n", async (req, res) => {
+    const { id, n } = req.params;
+    const found = await db.prepare(`
+      SELECT s.id, s.note, s.updated, s.closed, s.accepted, s.person, s.files, b.files AS base, o.name AS by, s.fork AS forkId
+      FROM suggestions s JOIN people o ON o.id = s.person LEFT JOIN fork_bases b ON b.program = s.fork
+      WHERE s.program = ? AND s.id = ?`).bind(id, n).first<{ person?: string; files: string; base: string; closed: number | null }>();
+    if (!found) return void res.status(404).json({ error: "There's no suggestion here. It might have been taken back." });
+    const isMine = found.person === await userId(req);
+    delete found.person;
+    res.json({ ...found, isMine, files: found.closed ? {} : JSON.parse(found.files), base: found.closed ? {} : JSON.parse(found.base) });
+  });
+
+  // saying no, or taking your own back. Saying yes is a normal save, see below
+  router.post("/:id/suggestions/:n/close", async (req, res) => {
+    const { meta } = await db.prepare(`
+      UPDATE suggestions SET closed = ?1, files = '' WHERE program = ?2 AND id = ?3 AND closed IS NULL
+        AND (person = ?4 OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?4))`).bind(Date.now(), req.params.id, req.params.n, await userId(req) ?? "").run();
+    if (!meta.changes) return void res.status(403).json({ error: "It's already closed, or you can't close it." });
+    res.json({});
+  });
+
+  // base is the save you started from. If it's not the newest one, another developer or another tab saved since.
+  // accepting a suggestion sends its id, and seen is which version of it you looked at
   router.put("/:id/files", async (req, res) => {
     const { id } = req.params, base = req.body?.base;
+    const suggestion = Number(req.body?.suggestion) || null, seen = Number(req.body?.seen) || 0;
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
     const newest = () => db.prepare("SELECT p.updated FROM programs p JOIN developers d ON d.program = p.id WHERE p.id = ? AND d.person = ?").bind(id, person).first<{ updated: number }>();
@@ -119,19 +177,26 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const program = await newest();
     if (!program) return void res.status(403).json({ error: "You can't save to this program." });
     if (program.updated !== base) return clash(program.updated);
-    const { files, error } = read(req.body);
+    const { files, error } = read(req.body?.files);
     if (error) return void res.status(400).json({ error });
+    if (suggestion && !await db.prepare("SELECT 1 FROM suggestions WHERE id = ? AND program = ? AND updated = ? AND closed IS NULL").bind(suggestion, id, seen).first())
+      return void res.status(409).json({ error: "This suggestion changed or got closed. Reload to see it." });
 
     // checked again in here, in case two people save at once
     const now = Math.max(Date.now(), base + 1);
-    const unchanged = "EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND updated = ?2)";
+    const unchanged = `EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND updated = ?2)
+      AND (?5 IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id = ?5 AND program = ?1 AND updated = ?6 AND closed IS NULL))`;
+    const all = [id, base, now, person, suggestion, seen];
     const done = await db.batch([
-      db.prepare(`DELETE FROM files WHERE program = ?1 AND ${unchanged}`).bind(id, base),
-      db.prepare(`${addFiles.replace("?2", "?3")} WHERE ${unchanged}`).bind(id, base, files!),
-      db.prepare(`UPDATE developers SET updated = ?3 WHERE program = ?1 AND person = ?4 AND ${unchanged}`).bind(id, base, now, person),
-      db.prepare("UPDATE programs SET updated = ?3 WHERE id = ?1 AND updated = ?2").bind(id, base, now),
+      db.prepare(`DELETE FROM files WHERE program = ?1 AND ${unchanged}`).bind(...all),
+      db.prepare(`${addFiles.replace("?2", "?7")} WHERE ${unchanged}`).bind(...all, files!),
+      db.prepare(`UPDATE developers SET updated = ?3 WHERE program = ?1 AND person = ?4 AND ${unchanged}`).bind(...all),
+      // the fork's next suggestion starts from here
+      db.prepare(`UPDATE fork_bases SET files = (SELECT files FROM suggestions WHERE id = ?5) WHERE program = (SELECT fork FROM suggestions WHERE id = ?5) AND ${unchanged}`).bind(...all),
+      db.prepare(`UPDATE programs SET updated = ?3 WHERE id = ?1 AND ${unchanged}`).bind(...all),
+      db.prepare("UPDATE suggestions SET closed = ?1, accepted = 1, files = '' WHERE id = ?2 AND changes() = 1").bind(now, suggestion), // only if the line above worked
     ]);
-    if (!done.at(-1)!.meta.changes) return clash((await newest())?.updated ?? 0);
+    if (!done[4]!.meta.changes) return clash((await newest())?.updated ?? 0);
     res.json({ updated: now });
   });
 

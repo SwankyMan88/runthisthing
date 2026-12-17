@@ -17,6 +17,7 @@
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",
+    "@codemirror/merge": "^6.13.0",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
@@ -25,6 +26,7 @@
     "codemirror": "^6.0.2",
     "express": "^5.3.0",
     "markdown-it": "^15.1.0",
+    "node-diff3": "^4.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

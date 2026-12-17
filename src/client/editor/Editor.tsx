@@ -23,7 +23,7 @@ type Props = {
 };
 
 const languages = new Map<string, () => Extension>([["html", html], ["css", css], ["js", javascript], ["mjs", javascript], ["json", json], ["md", markdown]]);
-const languageFor = (path: string) => languages.get(path.split(".").pop()!.toLowerCase())?.() ?? [];
+export const languageFor = (path: string) => languages.get(path.split(".").pop()!.toLowerCase())?.() ?? [];
 const language = new Compartment();
 
 export function Editor(props: Props) {

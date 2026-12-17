@@ -13,7 +13,7 @@ export type Saved = {
   signUp: string; // address
   open: (id: string) => void;
 };
-type Draft = { base: number; files: Record<string, string> };
+type Draft = { base: number; files: Record<string, string>; from?: Record<string, string> }; // from is what you changed, for making a fork
 const keyFor = (id = "new") => "unsaved " + id;
 
 export function readDraft(id?: string): Draft | undefined {
@@ -24,14 +24,14 @@ export function readDraft(id?: string): Draft | undefined {
 }
 
 export function useSaving(files: Files, start?: Saved, draft?: Draft) {
-  const [saved, setSaved] = useState(start?.files);
+  const theirs = !!start?.id && !start.canSave; // saving makes a fork
+  const [saved, setSaved] = useState<Files | undefined>(() => theirs && draft?.from ? new Map(Object.entries(draft.from)) : start?.files);
   const [base, setBase] = useState(draft?.base ?? start?.updated ?? 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [newer, setNewer] = useState(draft && start && draft.base !== start.updated ? start.updated : 0); // it got saved somewhere else since you started
+  const [newer, setNewer] = useState(draft && start && !theirs && draft.base !== start.updated ? start.updated : 0); // it got saved somewhere else since you started
   const [restored, setRestored] = useState(!!draft);
   const key = keyFor(start?.id);
-  const theirs = !!start?.id && !start.canSave; // saving makes a fork
   const changed = !!saved && !sameFiles(files, saved);
 
   const now = useRef({ files, base, changed, lost: false, over: false }); // over means this page is going away, so stop keeping things
@@ -41,7 +41,7 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     const changed = now.current.changed && !over;
     now.current.lost = false;
     try {
-      if (changed) localStorage.setItem(key, JSON.stringify({ base, files: Object.fromEntries(files) }));
+      if (changed) localStorage.setItem(key, JSON.stringify({ base, files: Object.fromEntries(files), from: theirs ? Object.fromEntries(saved!) : undefined }));
       else localStorage.removeItem(key);
     } catch { now.current.lost = changed; } // it's full or turned off
   };
@@ -62,7 +62,7 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     setError("");
     const body = { files: Object.fromEntries(files) };
     const { data, error } = !start.id ? await api("/programs", { ...body, name })
-      : theirs ? await fork(start.id, body.files)
+      : theirs ? await fork(start.id, body.files, Object.fromEntries(saved!))
       : await api(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
     setBusy(false);
     if (error) {

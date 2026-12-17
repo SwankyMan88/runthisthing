@@ -2,6 +2,7 @@
 
 document.body.insertAdjacentHTML("afterbegin", `<svg style="display: none">
   <symbol id="player-play" viewBox="0 0 24 24"><path d="M7 4v16l13 -8l-13 -8"/></symbol>
+  <symbol id="git-pull-request" viewBox="0 0 24 24"><path d="M4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M6 8l0 8"/><path d="M11 6h5a2 2 0 0 1 2 2v8"/><path d="M14 9l-3 -3l3 -3"/></symbol>
   <symbol id="git-fork" viewBox="0 0 24 24"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/></symbol>
   <symbol id="thumb-up" viewBox="0 0 24 24"><path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/></symbol>
   <symbol id="users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
@@ -183,11 +184,12 @@ small.onchange = () => { side.close(); side.open = !small.matches && !side.datas
 
 // name, creator and the button row on every program screen
 const programTop = (selected, name, real) => {
-  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "discussion.html", 24], ["Forks", "git-fork", "forks.html", 18], ["Developers", "users", "developers.html", 5]]
-    .filter(([tab]) => !real || real.tabs.includes(tab)).map(([tab, image, to, n]) => [tab, image, real?.to(tab) ?? to, real ? real.counts[tab] : n]);
+  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "discussion.html", 24], ["Forks", "git-fork", "forks.html", 18], ["Suggestions", "git-pull-request", "#"], ["Developers", "users", "developers.html", 5]]
+    .filter(([tab]) => real ? real.tabs.includes(tab) : tab !== "Suggestions").map(([tab, image, to, n]) => [tab, image, real?.to(tab) ?? to, real ? real.counts[tab] : n]);
   const by = real?.by ?? "pixelfern";
   const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
   const forkCount = real ? real.counts.Forks || "" : 18;
+  const send = `<span>${icon("git-pull-request")}Suggest changes</span>`;
   $("top").innerHTML = `
   <div class="program-top">
     <div class="program-name">
@@ -197,11 +199,13 @@ const programTop = (selected, name, real) => {
     <div class="program-do">
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>
       <button class="btn btn-second no-phone fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
+      ${real?.canSuggest ? `<button class="btn btn-second no-phone suggest">${send}</button>` : ""}
       <div class="no-phone">${share}${real?.isOwner ? "" : `<button class="btn btn-icon" aria-label="Report" title="Report">${icon("flag")}</button>`}</div>
       <details class="more ${real?.isOwner ? "" : "phone"}" id="more-do">
         <summary class="btn btn-icon" aria-label="More">${icon("dots")}</summary>
         <div>
           <button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
+          ${real?.canSuggest ? `<button class="btn when-small suggest">${send}</button>` : ""}
           ${share.replace("share", "when-small share")}
           ${real?.isOwner ? `<button class="btn" id="rename"><span>Rename</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : `<button class="btn"><span>${icon("flag")}Report</span></button>`}
         </div>

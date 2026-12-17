@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import express from "express";
 import { filesError, sameFiles } from "../src/client/editor/files.ts";
+import { merge } from "../src/client/program/merge.ts";
 import { programs } from "../src/server/routes/programs.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
@@ -102,6 +103,63 @@ test("fork, rename and delete", async () => {
   const left = (await call("GET", "/" + copy)).data;
   assert.deepEqual([left.isFork, left.fromId, left.files], [1, null, files]);
   close();
+});
+
+test("suggest changes and accept them", async () => {
+  const { call, close } = await start();
+  const { id, updated } = (await call("POST", "/", "a", { name: "Space Dodge", files: { a: "1\n2\n3", b: "b" } })).data;
+  const { id: fork, updated: forked } = (await call("POST", `/${id}/fork`, "b", {})).data;
+  const suggest = (note: string, who = "b") => call("POST", `/${fork}/suggest`, who, { note });
+  assert.equal((await suggest("hi")).status, 400); // nothing changed yet
+  const saved = (await call("PUT", `/${fork}/files`, "b", { base: forked, files: { a: "1\n2\nthree", b: "b" } })).data.updated;
+  assert.equal((await suggest("hi", "a")).status, 403);
+  assert.equal((await suggest(" ")).status, 400);
+  const { id: n } = (await suggest("hi")).data;
+  assert.equal((await suggest("Better 3")).data.id, n); // changes the open one
+
+  // the original moves on, and nobody loses anything
+  const newer = (await call("PUT", `/${id}/files`, "a", { base: updated, files: { a: "one\n2\n3", b: "b", c: "c" } })).data.updated;
+  const map = (files: object) => new Map<string, string>(Object.entries(files));
+  const look = async () => (await call("GET", `/${id}/suggestions/${n}`, "b")).data;
+  const s = await look();
+  assert.deepEqual([s.note, s.by, s.isMine, "person" in s], ["Better 3", "mossy", true, false]);
+  const merged = merge(map(s.base), map({ a: "one\n2\n3", b: "b", c: "c" }), map(s.files), "now");
+  assert.deepEqual([Object.fromEntries(merged.files), merged.clashes], [{ a: "one\n2\nthree", b: "b", c: "c" }, []]);
+
+  const accept = (who: string, seen = s.updated, base = newer) => call("PUT", `/${id}/files`, who, { base, seen, suggestion: n, files: Object.fromEntries(merged.files) });
+  assert.equal((await accept("b")).status, 403);
+  assert.equal((await accept("a", s.updated - 1)).status, 409);
+  assert.equal((await accept("a", s.updated, updated)).status, 409);
+  assert.equal((await look()).closed, null);
+  assert.equal((await call("GET", "/" + id)).data.suggestions, 1);
+  assert.equal((await accept("a")).status, 200);
+  assert.deepEqual([(await look()).accepted, (await call("GET", "/" + id)).data.files.a], [1, "one\n2\nthree"]);
+  assert.equal((await accept("a")).status, 409);
+  assert.equal((await suggest("again")).status, 400); // all of it is in already
+
+  // saying no, then taking one back by deleting the fork
+  await call("PUT", `/${fork}/files`, "b", { base: saved, files: { a: "x" } });
+  const two = (await suggest("again")).data.id;
+  assert.equal((await call("POST", `/${id}/suggestions/${two}/close`, "", {})).status, 403);
+  assert.equal((await call("POST", `/${id}/suggestions/${two}/close`, "a", {})).status, 200);
+  assert.equal((await suggest("please")).status, 201);
+  assert.equal((await call("DELETE", "/" + fork, "b")).status, 200);
+  assert.deepEqual((await call("GET", `/${id}/suggestions`)).data.map((s: any) => [s.note, s.accepted]), [["again", 0], ["Better 3", 1]]);
+  close();
+});
+
+test("merge", () => {
+  const go = (base: object, now: object, theirs: object, keep: "now" | "theirs" = "theirs") => {
+    const [a, b, c] = [base, now, theirs].map(f => new Map<string, string>(Object.entries(f)));
+    const { files, clashes } = merge(a!, b!, c!, keep);
+    return [Object.fromEntries(files), clashes];
+  };
+  assert.deepEqual(go({ a: "1", b: "1" }, { a: "1", b: "1", mine: "" }, { a: "2" }), [{ a: "2", mine: "" }, []]); // changed and deleted
+  assert.deepEqual(go({ a: "1\n2\n3" }, { a: "x\n2\n3" }, { a: "y\n2\nz" }), [{ a: "y\n2\nz" }, ["a"]]);
+  assert.deepEqual(go({ a: "1\n2\n3\n4" }, { a: "x\n2\n3\n4" }, { a: "y\n2\n3\nz" }, "now"), [{ a: "x\n2\n3\nz" }, ["a"]]); // only the lines that clash
+  assert.deepEqual(go({ a: "1" }, {}, { a: "2" }, "now"), [{}, ["a"]]);
+  assert.deepEqual(go({ a: "1" }, { a: "2" }, {}), [{}, ["a"]]);
+  assert.deepEqual(go({}, { a: "same" }, { a: "same" }), [{ a: "same" }, []]);
 });
 
 test("files from strangers get checked", () => {
