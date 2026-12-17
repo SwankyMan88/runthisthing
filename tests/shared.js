@@ -50,8 +50,8 @@ const header = user => `<header class="header">
     ${user ? `<a class="btn btn-main btn-icon phone" href="#new" aria-label="New program">${icon("plus")}</a>
     <button class="btn btn-icon" aria-label="Notifications, ${user.unread} new">${icon("bell")}<span class="badge">${user.unread}</span></button>
     <button class="btn btn-icon" aria-label="Your profile"><span class="avatar">${user.name[0].toUpperCase()}</span></button>` :
-    `<a class="btn" href="#signin"><span>Sign in</span></a>
-    <a class="btn btn-main" href="#signup"><span>Sign up</span></a>`}
+    `<a class="btn" href="account.html"><span>Sign in</span></a>
+    <a class="btn btn-main" href="account.html?up"><span>Sign up</span></a>`}
   </div>
 </header>`;
 
@@ -127,7 +127,7 @@ const sidebar = (programs, page) => `<div>
     }).join("")}
   </nav>
   <hr>
-  ${!programs ? `<p class="quiet">Sign up to save your programs.</p><a class="btn btn-main" href="#signup"><span>Sign up</span></a>` : `
+  ${!programs ? `<p class="quiet">Sign up to save your programs.</p><a class="btn btn-main" href="account.html?up"><span>Sign up</span></a>` : `
   <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="#new" aria-label="New program">${icon("plus")}</a></div>
   ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
   <ul id="mine"></ul>

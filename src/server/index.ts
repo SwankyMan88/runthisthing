@@ -1,7 +1,23 @@
 // The server. Cloudflare sends files from public/ by itself, everything else comes here
+import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { httpServerHandler } from "cloudflare:node";
-import { env } from "cloudflare:workers";
-import express, { type ErrorRequestHandler } from "express";
+import { env, waitUntil } from "cloudflare:workers";
+import express, { type ErrorRequestHandler, type Request } from "express";
+import { makeAuth } from "./auth.ts";
+import { people } from "./routes/people.ts";
+
+// previews on Cloudflare don't have these, so nothing can count on them until it's used
+const local = env.SITE?.startsWith("http://localhost:");
+
+// TODO: real emails, before anyone can sign up
+const send = async (to: string, subject: string, text: string) => {
+  if (!local) throw new Error("Emails aren't set up yet");
+  console.log(`\nEmail to ${to}\n${subject}\n\n${text}\n`);
+};
+
+let made: ReturnType<typeof makeAuth> | undefined;
+const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, send, later: waitUntil });
+const userId = async (req: Request) => (await auth().api.getSession({ headers: fromNodeHeaders(req.headers) }))?.user.id;
 
 const app = express();
 app.disable("x-powered-by");
@@ -11,12 +27,23 @@ app.get("/api/health", async (_req, res) => {
   res.json({ ok: true });
 });
 
+app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+app.all("/api/auth/*splat", (req, res) => toNodeHandler(auth())(req, res)); // has to be before express.json
+
+app.use("/api", (req, res, next) => {
+  if (req.method === "GET" || req.headers.origin === env.SITE) return next();
+  res.status(403).json({ error: "That has to come from the site." }); // stops other sites from using your account
+});
+app.use(express.json());
+app.use("/api", people(env.DB, userId));
+
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 app.use((_req, res) => { res.status(404).type("text").send("Page not found."); }); // TODO: a real page
 
 const onError: ErrorRequestHandler = (error, _req, res, next) => {
-  console.error(error);
   if (res.headersSent) return next(error);
+  if (error.status >= 400 && error.status < 500) return void res.status(error.status).json({ error: "That request doesn't look right." });
+  console.error(error);
   res.status(500).json({ error: "Something broke on our end. Try again." });
 };
 app.use(onError);

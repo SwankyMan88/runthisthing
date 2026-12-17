@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "server": "wrangler d1 migrations apply DB --local && wrangler dev",
+    "server": "wrangler d1 migrations apply DB --local && wrangler dev --var SITE:http://localhost:5173 --var SECRET:not-a-secret-only-for-your-own-computer",
     "check": "tsc",
     "test": "node --test tests/*.test.ts"
   },
@@ -21,6 +21,7 @@
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
     "@tabler/icons": "^3.59.0",
+    "better-auth": "^1.7.30",
     "codemirror": "^6.0.2",
     "express": "^5.3.0",
     "markdown-it": "^15.1.0",

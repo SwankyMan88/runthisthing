@@ -4,6 +4,7 @@
   "main": "src/server/index.ts",
   "assets": { "directory": "./public" },
   "d1_databases": [{ "binding": "DB", "database_name": "runthisthing" }],
+  "vars": { "SITE": "https://runthisthing.com" },
   "routes": [{ "pattern": "runthisthing.com", "custom_domain": true }],
   "previews": {}
 }

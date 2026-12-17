@@ -17,6 +17,7 @@ type Props = {
   people: Person[]; // everyone on the lists below
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>; // yours, with everyone
+  save?: (to: Person) => Promise<string>; // gives back what went wrong, or nothing
 };
 
 const step = 24;
@@ -24,7 +25,7 @@ const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Something else"];
 
 // TODO: everything here only changes this page until the server is in. Blocking has to happen there too, or it's easy to get around
-export function Profile({ user, who: start, programs, people, lists, bonds: old }: Props) {
+export function Profile({ user, who: start, programs, people, lists, bonds: old, save }: Props) {
   const [who, setWho] = useState(start);
   const [bonds, setBonds] = useState(old);
   const [hash, setHash] = useState(location.hash);
@@ -33,7 +34,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old 
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const [asking, setAsking] = useState<"edit" | "report" | "block">();
   const [hidden, setHidden] = useState<"reported" | "blocked">();
-  const mine = user === start.name;
+  const mine = !!user && user === start.name;
   const bond = bonds[start.name] ?? strangers;
   const view = views.find(v => hash === "#" + v);
 
@@ -141,7 +142,11 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old 
     </>}
 
     {menu && <Menu {...menu} items={items} onClose={() => setMenu(undefined)} />}
-    {asking === "edit" && <Edit who={who} programs={programs} onClose={() => setAsking(undefined)} onSave={to => setWho({ ...who, ...to })} />}
+    {asking === "edit" && <Edit who={who} programs={programs} onClose={() => setAsking(undefined)} onSave={async to => {
+      const error = await save?.(to);
+      if (!error) setWho({ ...who, ...to });
+      return error;
+    }} />}
     {asking === "report" && <Ask what="report" thing="profile" by={who.name} reasons={reasons} onClose={() => setAsking(undefined)} onReport={() => setHidden("reported")} />}
     {asking === "block" && (
       <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={() => setAsking(undefined)}>
@@ -155,10 +160,11 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old 
   </>;
 }
 
-type EditProps = { who: Person; programs: Program[]; onClose: () => void; onSave: (to: Person) => void };
+type EditProps = { who: Person; programs: Program[]; onClose: () => void; onSave: (to: Person) => Promise<string | undefined> };
 
 // pictures come from your programs' thumbnails, so nobody can upload anything
 function Edit({ who, programs, onClose, onSave }: EditProps) {
+  const [error, setError] = useState<string>();
   // yours stay on the list even if you deleted the program they came from
   const images = [...new Set([who.img, who.banner, ...programs.map(p => p.img)])].filter(img => !!img) as string[];
   const nameOf = (img: string) => programs.find(p => p.img === img)?.name ?? "The one you have now";
@@ -175,10 +181,14 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
       </div>
     </fieldset>
   );
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     if (!(e.nativeEvent as SubmitEvent).submitter?.dataset.send) return;
     const get = (key: string) => String(new FormData(e.currentTarget).get(key) ?? "").trim();
-    onSave({ name: get("name"), bio: get("bio"), img: get("img"), banner: get("banner") });
+    e.preventDefault(); // stays open if the name is taken
+    const box = e.currentTarget.closest("dialog")!;
+    const problem = await onSave({ name: get("name"), bio: get("bio"), img: get("img"), banner: get("banner") });
+    if (problem) setError(problem);
+    else box.close();
   };
 
   return (
@@ -187,10 +197,10 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
         {choose("img", "Picture")}
         {choose("banner", "Banner")}
         <p className="quiet">{images.length ? "These are the thumbnails from your programs." : "Make a program, and you can use its thumbnail here."}</p>
-        {/* TODO: the server checks if the name is taken */}
         <label>Name <input name="name" defaultValue={who.name} required minLength={2} maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" title="Letters, numbers, - and _" autoComplete="off" /></label>
         <label>Bio <textarea name="bio" rows={3} maxLength={200} defaultValue={who.bio} /></label>
         <p className="quiet">Everyone can see this, so leave out your real name, school and where you live.</p>
+        {error && <p className="account-error" role="alert">{error}</p>}
         <button className="btn btn-second" formNoValidate><span>Cancel</span></button>
         <button className="btn btn-main" data-send="yes"><span>Save</span></button>
       </form>

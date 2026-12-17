@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Your real profile, or someone else's with ?name. Needs npm run dev and npm run server -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Real profile test</title>
+  <link rel="stylesheet" href="../public/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div id="profile"></div>
+    <p class="quiet">Not part of the page:</p>
+    <button class="btn btn-second" id="out"><span>Sign out</span></button>
+  </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script type="module">
+    import { api } from "/src/client/account/account.ts";
+    import { openProfile } from "/src/client/people/Profile.tsx";
+
+    const { data: me } = await api("/me");
+    const name = decodeURIComponent(location.search.slice(1)) || me.name;
+    if (!name) location.replace("account.html");
+    show(me.name ? "fresh" : "out");
+    $("out").hidden = !me.signedIn;
+    $("out").onclick = async () => { await api("/auth/sign-out", {}); location.href = "account.html"; };
+
+    const { data, error } = await api("/people/" + encodeURIComponent(name));
+    if (error) $("profile").textContent = error;
+    else openProfile($("profile"), {
+      user: me.name,
+      who: { ...data.who, joined: new Date(data.who.joined) },
+      programs: data.programs.map(p => ({ ...p, by: data.who.name, img: "", url: "run.html?" + p.id, at: new Date(p.updated) })),
+      people: [], lists: { friends: [], followers: [], following: [] }, bonds: {},
+      save: async ({ name, bio }) => (await api("/me", { name, bio }, "PUT")).error,
+    });
+  </script>
+</body>
+</html>

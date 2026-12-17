@@ -26,6 +26,7 @@ You need [Node](https://nodejs.org) 22 or newer. Run `npm install` first, then:
 
 - `npm run dev` opens the screens, with made-up data. They're all in `tests/`.
 - `npm run server` starts the server at http://localhost:8787 with its own database on your computer. You don't need a Cloudflare account.
+- With both running, http://localhost:5173/tests/account.html signs you up for real. Emails don't get sent, they show up in the server's window.
 - `npm run check` and `npm test` should both pass before you send a pull request.
 
 ## License
