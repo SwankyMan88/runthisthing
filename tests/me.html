@@ -26,7 +26,7 @@
     const { data: me } = await api("/me");
     const name = decodeURIComponent(location.search.slice(1)) || me.name;
     if (!name) location.replace("account.html");
-    show(me.name ? "fresh" : "out");
+    show(me);
     $("out").hidden = !me.signedIn;
     $("out").onclick = async () => { await api("/auth/sign-out", {}); location.href = "account.html"; };
 
@@ -39,7 +39,9 @@
       people: [], lists: { friends: [], followers: [], following: [] }, bonds: {},
       save: async ({ name, bio, img = "", banner = "" }) => {
         const programOf = url => url.split("/")[3] ?? "";
-        return (await api("/me", { name, bio, picture: programOf(img), banner: programOf(banner) }, "PUT")).error;
+        const { error } = await api("/me", { name, bio, picture: programOf(img), banner: programOf(banner) }, "PUT");
+        if (!error) show((await api("/me")).data);
+        return error;
       },
     });
   </script>

@@ -49,8 +49,8 @@ const header = user => `<header class="header">
     <a class="btn btn-icon phone" href="#search" aria-label="Search">${icon("search")}</a>
     <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="program.html?new"><span>${icon("plus")}New program</span></a>
     ${user ? `<a class="btn btn-main btn-icon phone" href="program.html?new" aria-label="New program">${icon("plus")}</a>
-    <button class="btn btn-icon" aria-label="Notifications, ${user.unread} new">${icon("bell")}<span class="badge">${user.unread}</span></button>
-    <button class="btn btn-icon" aria-label="Your profile"><span class="avatar">${user.name[0].toUpperCase()}</span></button>` :
+    <button class="btn btn-icon" aria-label="Notifications${user.unread ? `, ${user.unread} new` : ""}">${icon("bell")}${user.unread ? `<span class="badge">${user.unread}</span>` : ""}</button>
+    <a class="btn btn-icon" href="${user.real ? "me" : "profile"}.html" aria-label="Your profile">${user.img ? `<img class="avatar" src="${user.img}" alt="">` : `<span class="avatar">${user.name[0].toUpperCase()}</span>`}</a>` :
     `<a class="btn" href="account.html"><span>Sign in</span></a>
     <a class="btn btn-main" href="account.html?up"><span>Sign up</span></a>`}
   </div>
@@ -129,7 +129,7 @@ const square = hue => art(24, 24, `<path fill="hsl(${hue} 60% 45%)" d="M0 0h24v2
 const mine = ["Space Dodge", "Hills", "Circles", "Snake but worse", "A really long program name that won't fit", "Untitled", "Clock", "Maze", "Paint", "Pong", "Fireworks", "Calculator", "Rain", "Tic tac toe"]
   .map((name, i) => [name, i === 5 ? "" : square(i * 47)]);
 
-const sidebar = (programs, page) => `<div>
+const sidebar = (user, programs, page) => `<div>
   <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
     ${[["news", "News", "news.html"], ["world", "Community", "community.html"]].map(([image, name, to]) => {
@@ -145,7 +145,7 @@ const sidebar = (programs, page) => `<div>
   <p class="quiet" id="none" hidden></p>
   <div class="side-row">
     <button class="btn" id="more"><span>Show more</span></button>
-    ${programs.length ? `<a class="btn" href="#all"><span>View all</span></a>` : ""}
+    ${programs.length ? `<a class="btn" href="${user.real ? "me" : "profile"}.html"><span>View all</span></a>` : ""}
   </div>`}
 </div>`;
 
@@ -153,10 +153,13 @@ const side = $("side");
 const small = matchMedia("(max-width: 768px), (max-height: 479px)");
 const sync = () => $("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open;
 
+// who is what /api/me sends, or a fake: user, fresh or out
 const show = (who, page) => {
-  const programs = { user: mine, fresh: [], out: null }[who];
-  $("header").innerHTML = header(programs && { name: "orbitkid", unread: 3 });
-  side.innerHTML = sidebar(programs, page);
+  const fake = { name: "orbitkid", unread: 3 };
+  const user = { user: { ...fake, programs: mine }, fresh: { ...fake, programs: [] }, out: null }[who] ?? (who.name ? { ...who, real: true, programs: who.programs.map(p => [p.name, p.img, p.id]) } : null);
+  const programs = user?.programs;
+  $("header").innerHTML = header(user);
+  side.innerHTML = sidebar(user, programs, page);
 
   $("menu").onclick = () => {
     if (small.matches) { side.close(); side.showModal(); }
@@ -175,8 +178,8 @@ const show = (who, page) => {
   const list = () => {
     const find = $("find")?.value.trim().toLowerCase() ?? "";
     const found = programs.filter(([name]) => name.toLowerCase().includes(find));
-    $("mine").innerHTML = found.slice(0, max).map(([name, img]) => `<li><a class="btn" href="#program" title="${name}"><span>
-      ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#player-play"/></svg>`}<span class="cut">${name}</span></span></a></li>`).join("");
+    $("mine").innerHTML = found.slice(0, max).map(([name, img, id]) => `<li><a class="btn" href="${id ? "program.html?" + id : "run.html"}" title="${esc(name)}"><span>
+      ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#player-play"/></svg>`}<span class="cut">${esc(name)}</span></span></a></li>`).join("");
     $("more").hidden = found.length <= max;
     $("none").hidden = found.length > 0;
     $("none").textContent = programs.length ? "Nothing found." : "No programs yet.";

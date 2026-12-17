@@ -6,6 +6,7 @@ import { test } from "node:test";
 import express from "express";
 import { filesError, sameFiles } from "../src/client/editor/files.ts";
 import { merge } from "../src/client/program/merge.ts";
+import { people } from "../src/server/routes/people.ts";
 import { programs } from "../src/server/routes/programs.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
@@ -30,7 +31,8 @@ async function start() {
   const db = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
-  const server = express().use(programs(fakeD1(db), async req => req.get("who"))).listen(0);
+  const who = async (req: express.Request) => req.get("who") || undefined;
+  const server = express().use(express.json({ limit: "3mb" }), people(fakeD1(db), who), programs(fakeD1(db), who)).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -272,5 +274,19 @@ test("Community", async () => {
   for (let i = 0; i < 22; i++) add("more" + i, 10 + i);
   assert.equal((await list("sort=recent"))[1], true);
   assert.deepEqual(await list("sort=recent&page=1"), ["classic", false]);
+  close();
+});
+
+test("your picture and programs", async () => {
+  const { call, close } = await start();
+  const me = async (who: string) => (await call("GET", "/me", who)).data;
+  assert.deepEqual([await me(""), await me("nameless")], [{ signedIn: false }, { signedIn: true }]);
+  const { id } = (await call("POST", "/", "a", { name: "x", files, thumb: "/9j/one=" })).data;
+  const plain = (await call("POST", "/", "a", { name: "y", files })).data.id;
+  const pick = async (who: string, name: string, picture: string) => { await call("PUT", "/me", who, { name, picture }); return (await me(who)).img; };
+  assert.ok(await pick("a", "orbitkid", id));
+  assert.deepEqual((await me("a")).programs.map((p: any) => p.name).sort(), ["x", "y"]);
+  assert.equal(await pick("b", "mossy", id), null);
+  assert.equal(await pick("a", "orbitkid", plain), null);
   close();
 });

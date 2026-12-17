@@ -25,7 +25,7 @@
 
     const [id, tab = "run", n] = location.search.slice(1).split("&");
     const { data: me } = await api("/me");
-    show(me.name ? "fresh" : "out");
+    show(me);
     const address = (id, tab) => `program.html?${id}${tab === "Run" ? "" : "&" + tab.toLowerCase()}`;
     const code = async (name, files, saved) => (await import("/src/client/editor/main.tsx")).openCodeScreen($("screen"), name, files, {
       signedIn: !!me.name, signUp: "account.html", open: id => location.href = address(id, "Code"), ...saved,

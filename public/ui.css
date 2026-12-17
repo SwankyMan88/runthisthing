@@ -234,6 +234,8 @@ svg:has(> use), .icon-tabler {
 }
 span.avatar { display: grid; place-items: center; }
 img.avatar { object-fit: cover; }
+/* tall pages start at the top */
+img:is(.card-thumb, .tiny-thumb, .avatar) { object-position: top; }
 
 .header {
   display: grid;

@@ -23,7 +23,7 @@
     import { api } from "/src/client/account/account.ts";
 
     const { data: me } = await api("/me");
-    show(me.name ? "fresh" : "out", "community");
+    show(me, "community");
     const problem = document.querySelector("[role=alert]");
     await cardGrid($("sort"), $("page"), ["Trending", "Recent", "Top"], async (sort, page) => {
       const { data, error } = await api(`/programs?sort=${sort.toLowerCase()}&page=${page}`);
