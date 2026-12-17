@@ -426,3 +426,39 @@ test("following", async () => {
   assert.deepEqual([(await feed("a"))?.you, (await feed("b"))?.you, await feed("c")], [1, 0, undefined]);
   close();
 });
+
+test("blocking", async () => {
+  const { call, close } = await start();
+  const block = async (who: string, name: string, method = "PUT") => (await call(method, `/people/${name}/block`, who, {})).status;
+  const follow = async (who: string, name: string) => (await call("PUT", `/people/${name}/follow`, who, { level: 1 })).status;
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id;
+  const post = (await call("POST", "/posts", "a", { text: "hi" })).data.id;
+  const comment = (await call("POST", `/${program}/comments`, "c", { text: "mine" })).data.id;
+  await follow("a", "mossy"); await follow("b", "orbitkid");
+  await call("POST", `/${program}/developers`, "a", { name: "mossy" });
+
+  assert.deepEqual([await block("", "mossy"), await block("a", "orbitkid"), await block("a", "nobody"), await block("nameless", "mossy")], [401, 400, 404, 403]);
+  assert.deepEqual([await block("a", "mossy"), await block("a", "mossy")], [200, 200]);
+  const theirs = await call("GET", "/people/orbitkid", "a");
+  assert.deepEqual([theirs.data.lists.followers, (await call("GET", "/people/mossy", "a")).data.blocked, (await call("GET", "/people/orbitkid", "b")).data.blocked], [[], true, false]);
+  assert.deepEqual((await call("GET", "/invites", "b")).data, []);
+
+  // they can't get back in, and you can't either until you unblock
+  assert.deepEqual([await follow("b", "orbitkid"), await follow("a", "mossy")], [403, 403]);
+  assert.equal((await call("POST", `/${program}/developers`, "a", { name: "mossy" })).status, 403);
+  assert.deepEqual([(await call("POST", `/${program}/comments`, "b", { text: "x" })).status, (await call("POST", `/posts/${post}/comments`, "b", { text: "x" })).status], [403, 403]);
+  assert.equal((await call("POST", `/${program}/comments`, "b", { text: "x", parent: comment })).status, 403); // not even replying to someone else there
+  assert.equal((await call("POST", `/${program}/comments`, "a", { text: "still here" })).status, 201);
+
+  // and you don't see them
+  const theirProgram = (await call("POST", "/", "b", { name: "y", files })).data.id;
+  await call("POST", `/${theirProgram}/comments`, "b", { text: "on my own" });
+  const reply = (await call("GET", `/${theirProgram}/comments`, "a")).data.find((c: any) => c.by === "mossy");
+  await call("POST", "/posts", "b", { text: "from mossy" });
+  assert.deepEqual([reply.blocked, (await call("GET", `/${theirProgram}/comments`, "c")).data.find((c: any) => c.by === "mossy").blocked], [1, 0]);
+  assert.deepEqual([(await call("GET", "/posts", "a")).data.some((p: any) => p.by === "mossy"), (await call("GET", "/posts", "c")).data.some((p: any) => p.by === "mossy")], [false, true]);
+
+  await block("a", "mossy", "DELETE");
+  assert.deepEqual([await follow("b", "orbitkid"), (await call("GET", "/people/mossy", "a")).data.blocked], [200, false]);
+  close();
+});

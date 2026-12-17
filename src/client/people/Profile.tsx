@@ -20,14 +20,16 @@ type Props = {
   bonds: Record<string, Bond>;
   save?: (to: Person) => Promise<string>;
   follow?: (name: string, b: Bond) => Promise<string>;
+  blocked?: boolean;
+  block?: (on: boolean) => Promise<string>;
 };
 
 const step = 24;
 const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Something else"];
 
-// TODO: blocking and reporting only change this page. Blocking has to happen on the server too, or it's easy to get around
-export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow }: Props) {
+// TODO: reporting only changes this page
+export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow, blocked, block }: Props) {
   const [who, setWho] = useState(start);
   const [bonds, setBonds] = useState(old);
   const [hash, setHash] = useState(location.hash);
@@ -35,7 +37,13 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   const [max, setMax] = useState(step);
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const [asking, setAsking] = useState<"edit" | "report" | "block">();
-  const [hidden, setHidden] = useState<"reported" | "blocked">();
+  const [hidden, setHidden] = useState<"reported" | "blocked" | undefined>(blocked ? "blocked" : undefined);
+  const setBlock = async (on: boolean) => {
+    const error = await block?.(on);
+    if (error) return tell(error);
+    if (on) setBond(start.name, strangers);
+    setHidden(on ? "blocked" : undefined);
+  };
   const mine = !!user && user === start.name;
   const bond = bonds[start.name] ?? strangers;
   const view = views.find(v => hash === "#" + v);
@@ -86,7 +94,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   if (hidden) return (
     <p className="quiet">
       {hidden === "blocked" ? `You blocked ${who.name}.` : "You reported this profile."}{" "}
-      <button className="link" onClick={() => setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show it"}</button>
+      <button className="link" onClick={() => hidden === "blocked" ? setBlock(false) : setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show it"}</button>
     </p>
   );
 
@@ -165,7 +173,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
         <p id="ask">Block {who.name}?</p>
         <form method="dialog">
           <button className="btn btn-second"><span>Cancel</span></button>
-          <button className="btn btn-danger" onClick={() => { setBond(start.name, strangers); setHidden("blocked"); }}><span>Block</span></button>
+          <button className="btn btn-danger" onClick={() => setBlock(true)}><span>Block</span></button>
         </form>
       </dialog>
     )}

@@ -21,7 +21,7 @@
   <script src="shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
-    import { saveFollow } from "/src/client/people/bond.ts";
+    import { saveBlock, saveFollow } from "/src/client/people/bond.ts";
     import { openProfile } from "/src/client/people/Profile.tsx";
 
     const { data: me } = await api("/me");
@@ -37,7 +37,7 @@
       user: me.name,
       who: { ...data.who, joined: new Date(data.who.joined) },
       programs: data.programs.map(p => ({ ...p, url: "program.html?" + p.id, at: new Date(p.updated) })),
-      people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow,
+      people: data.people, lists: data.lists, bonds: data.bonds, follow: saveFollow, blocked: data.blocked, block: on => saveBlock(data.who.name, on),
       save: async ({ name, bio, img = "", banner = "" }) => {
         const programOf = url => url.split("/")[3] ?? "";
         const { error } = await api("/me", { name, bio, picture: programOf(img), banner: programOf(banner) }, "PUT");

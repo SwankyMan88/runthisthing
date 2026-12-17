@@ -30,7 +30,8 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = -1 AND person <> ?2) AS down,
         (SELECT vote FROM comment_votes WHERE comment = c.id AND person = ?2) AS vote,
         EXISTS (SELECT 1 FROM muted_threads WHERE comment = c.id AND person = ?2) AS muted,
-        EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2) AS reported
+        EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2) AS reported,
+        EXISTS (SELECT 1 FROM blocks WHERE person = ?2 AND blocked = c.author) AS blocked
       FROM comments c LEFT JOIN people o ON o.id = c.author LEFT JOIN comments t ON t.id = c.parent
       WHERE c.${on} = ?1 ORDER BY coalesce(t.pinned, c.pinned) DESC, coalesce(c.parent, c.id) DESC, c.id LIMIT 2000`)
       .bind(req.params.on, await userId(req) ?? "").all();
@@ -50,8 +51,9 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
       INSERT INTO comments (${on}, parent, author, text, created)
       SELECT p.id, t.id, ?3, ?4, ?5 FROM ${on}s p LEFT JOIN comments t ON t.id = ?2 AND t.${on} = p.id AND t.parent IS NULL
       WHERE p.id = ?1 AND (?2 IS NULL OR t.locked = 0 OR t.locked = 1 AND ${develops("p.id")})
+        AND NOT EXISTS (SELECT 1 FROM blocks WHERE blocked = ?3 AND person IN (p.${owner}, t.author)) -- they blocked you
       RETURNING id, created`).bind(req.params.on, parent, person, text, now).first();
-    if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted, or it's developers only now." : `There's no ${on} here. It might have been deleted.` });
+    if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted." : `You can't comment here. It might have been deleted.` });
     res.status(201).json(made);
   });
 

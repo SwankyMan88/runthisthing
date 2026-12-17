@@ -222,16 +222,17 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({ people: people.results, invited: invited.results.map(i => i.name), invitedYou: !!you });
   });
 
-  // TODO: not if they blocked you, once blocking is saved
   router.post("/:id/developers", async (req, res) => {
     const { id } = req.params;
-    if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, await userId(req) ?? "").first()) return void res.status(403).json({ error: "Only the owner can invite people." });
+    const me = await userId(req) ?? "";
+    if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, me).first()) return void res.status(403).json({ error: "Only the owner can invite people." });
     const name = typeof req.body?.name === "string" ? req.body.name : "";
     const who = await db.prepare(`
-      SELECT id, EXISTS (SELECT 1 FROM developers WHERE program = ?1 AND person = people.id) AS already,
+      SELECT id, EXISTS (SELECT 1 FROM developers WHERE program = ?1 AND person = people.id) AS already, EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) AS blocked,
         (SELECT count(*) FROM developers WHERE program = ?1) + (SELECT count(*) FROM invites WHERE program = ?1) AS total
-      FROM people WHERE name = ?2`).bind(id, name).first<{ id: string; already: number; total: number }>();
+      FROM people WHERE name = ?2`).bind(id, name, me).first<{ id: string; already: number; blocked: number; total: number }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that name." });
+    if (who.blocked) return void res.status(403).json({ error: "You can't invite them." });
     if (who.already) return void res.status(409).json({ error: "They're already a developer." });
     if (who.total >= 50) return void res.status(400).json({ error: "A program can have 50 developers." });
     await db.prepare("INSERT INTO invites (program, person, created) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(id, who.id, Date.now()).run();

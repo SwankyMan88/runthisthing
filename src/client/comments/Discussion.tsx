@@ -25,6 +25,7 @@ export type Comment = Scored & {
   muted?: boolean;
   deleted?: boolean;
   reported?: boolean;
+  blocked?: boolean;
 };
 type Props = { user?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; onCount?: (n: number) => void; saveTo?: string; img?: string };
 type Change = (id: string, to: Partial<Comment>) => Promise<string>;
@@ -34,7 +35,7 @@ export async function loadComments(from: string): Promise<{ comments: Comment[];
   return { error, comments: error ? [] : data.map((c: any) => ({
     ...c, id: String(c.id), parent: c.parent ? String(c.parent) : undefined, by: c.by ?? "", at: new Date(c.created),
     edited: c.edited ? new Date(c.edited) : undefined, vote: c.vote ?? undefined,
-    pinned: !!c.pinned, locked: !!c.locked, muted: !!c.muted, deleted: !!c.deleted, reported: !!c.reported,
+    pinned: !!c.pinned, locked: !!c.locked, muted: !!c.muted, deleted: !!c.deleted, reported: !!c.reported, blocked: !!c.blocked,
   })) };
 }
 
@@ -90,7 +91,7 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
 
   const top = all.filter(c => !c.parent && (!c.deleted || repliesTo(c.id).length)).sort((a, b) =>
     +!!b.pinned - +!!a.pinned || (sort === "Top" ? score(b) - score(a) : 0) || +b.at - +a.at);
-  const shared = { user, owner, ownerIs, developers, target, post, change, unhide: (id: string) => set(id, { reported: false }), ask: setAsking };
+  const shared = { user, owner, ownerIs, developers, target, post, change, unhide: (id: string) => set(id, { reported: false, blocked: false }), ask: setAsking };
 
   const sorts = top.length > 1 && (
     <div className="tabs">
@@ -177,13 +178,13 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
       : [["Report", () => ask({ what: "report", comment: c })]] satisfies Item[]),
   ];
 
-  const hidden = c.deleted ? "This comment was deleted." : c.reported ? "You reported this comment." : "";
+  const hidden = c.deleted ? "This comment was deleted." : c.blocked ? "You blocked this person." : c.reported ? "You reported this comment." : "";
   return (
     <article ref={box} className={"comment" + (c.id === target ? " is-target" : "")} id={"comment-" + c.id} aria-label={hidden || "Comment by " + c.by}>
       <Avatar name={hidden ? "" : c.by} img={hidden ? "" : c.img} />
       <div className="comment-body">
         {hidden ? (
-          <p className="quiet">{hidden} {c.reported && <button className="link" onClick={() => unhide(c.id)}>Show it</button>}</p>
+          <p className="quiet">{hidden} {(c.reported || c.blocked) && <button className="link" onClick={() => unhide(c.id)}>Show it</button>}</p>
         ) : <>
           <div className="comment-top">
             <a className="cut" href={profileOf(c.by)}>{c.by}</a>

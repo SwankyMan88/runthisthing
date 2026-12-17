@@ -26,6 +26,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
           OR (w.author = ?1 OR w.author IN (SELECT follows FROM follows WHERE person = ?1)) AND w.created > ?4)
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
+        AND NOT EXISTS (SELECT 1 FROM blocks WHERE person = ?1 AND blocked = w.author)
       ORDER BY w.created DESC`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000).all();
     res.json(results);
   });

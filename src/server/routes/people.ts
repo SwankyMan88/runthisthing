@@ -57,10 +57,11 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         coalesce((SELECT 1 + best FROM follows WHERE person = o.id AND follows = ?2), 0) AS them
       FROM people o WHERE o.id IN (SELECT follows FROM follows WHERE person = ?1 UNION SELECT person FROM follows WHERE follows = ?1 UNION SELECT ?1)
       ORDER BY o.name LIMIT 3000`).bind(who.id!, await userId(req) ?? "").all<{ name: string; bio: string; img: string; followed: number; follower: number; you: number; them: number }>();
+    const blocked = !!await db.prepare("SELECT 1 FROM blocks WHERE person = ? AND blocked = ?").bind(await userId(req) ?? "", who.id!).first();
     delete who.id;
     const names = (keep: (p: typeof related[0]) => unknown) => related.filter(keep).map(p => p.name);
     res.json({
-      who, programs,
+      who, programs, blocked,
       people: related.map(({ name, bio, img }) => ({ name, bio, img })),
       lists: { following: names(p => p.followed), followers: names(p => p.follower), friends: names(p => p.followed && p.follower) },
       bonds: Object.fromEntries(related.filter(p => p.you || p.them).map(p => [p.name, { you: p.you, them: p.them }])),
@@ -78,11 +79,33 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     if (them.id === me) return void res.status(400).json({ error: "You can't follow yourself." });
     const [done] = await db.batch([
       level ? db.prepare(`INSERT INTO follows (person, follows, best) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM people WHERE id = ?1)
+          AND NOT EXISTS (SELECT 1 FROM blocks WHERE person IN (?1, ?2) AND blocked IN (?1, ?2))
           AND (?3 = 0 OR EXISTS (SELECT 1 FROM follows WHERE person = ?2 AND follows = ?1)) ON CONFLICT DO UPDATE SET best = excluded.best`).bind(me, them.id, level - 1)
         : db.prepare("DELETE FROM follows WHERE person = ? AND follows = ?").bind(me, them.id),
       db.prepare("UPDATE follows SET best = 0 WHERE person = ? AND follows = ? AND ? < 2").bind(them.id, me, level),
     ]);
-    if (level && !done!.meta.changes) return void res.status(403).json({ error: level === 2 ? "You have to follow each other first." : "Pick a name for yourself first." });
+    if (level && !done!.meta.changes) return void res.status(403).json({ error: level === 2 ? "You have to follow each other first." : "You can't follow them." });
+    res.json({});
+  });
+
+  // ends following both ways and any invites between you
+  router.put("/people/:name/block", async (req, res) => {
+    const me = await userId(req);
+    if (!me) return void res.status(401).json({ error: "Sign in to block people." });
+    const them = await db.prepare("SELECT id FROM people WHERE name = ?").bind(req.params.name).first<{ id: string }>();
+    if (!them) return void res.status(404).json({ error: "Nobody has that name." });
+    if (them.id === me) return void res.status(400).json({ error: "You can't block yourself." });
+    const [done] = await db.batch([
+      db.prepare("INSERT INTO blocks (person, blocked) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM people WHERE id = ?1) ON CONFLICT DO UPDATE SET blocked = excluded.blocked").bind(me, them.id),
+      db.prepare("DELETE FROM follows WHERE person IN (?1, ?2) AND follows IN (?1, ?2) AND changes() = 1").bind(me, them.id),
+      db.prepare("DELETE FROM invites WHERE person IN (?1, ?2) AND program IN (SELECT id FROM programs WHERE owner IN (?1, ?2) AND owner <> invites.person)").bind(me, them.id),
+    ]);
+    if (!done!.meta.changes) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    res.json({});
+  });
+
+  router.delete("/people/:name/block", async (req, res) => {
+    await db.prepare("DELETE FROM blocks WHERE person = ? AND blocked = (SELECT id FROM people WHERE name = ?)").bind(await userId(req) ?? "", req.params.name).run();
     res.json({});
   });
 
