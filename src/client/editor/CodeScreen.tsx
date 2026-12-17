@@ -13,11 +13,19 @@ import { FileIcon, Icon } from "./Icon.tsx";
 const panes = { files: "Files", code: "Editor", program: "Program" };
 type Pane = keyof typeof panes;
 
+// remembers if you hid something
+function useShown(what: string) {
+  const [shown, setShown] = useState(() => localStorage.getItem("hide " + what) !== "yes");
+  useEffect(() => localStorage.setItem("hide " + what, shown ? "no" : "yes"), [shown]);
+  return [shown, setShown] as const;
+}
+
 export function CodeScreen({ name, start }: { name: string; start: Files }) {
   const [files, setFiles] = useState(start);
   const [tabs, setTabs] = useState(() => start.has("index.html") ? ["index.html"] : []);
   const [active, setActive] = useState<string | undefined>(tabs[0]);
-  const [shown, setShown] = useState(() => localStorage.getItem("hide program") !== "yes");
+  const [shown, setShown] = useShown("program");
+  const [filesShown, setFilesShown] = useShown("files");
   const [pane, setPane] = useState<Pane>("code"); // phones only fit one at a time
   const [sizes, setSizes] = useState({ files: 210, program: 440 });
 
@@ -28,7 +36,6 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
   const runNext = useRef(false);
 
   useEffect(() => {
-    localStorage.setItem("hide program", shown ? "no" : "yes");
     if (!shown) return;
     const r = runner.current = createRunner(box.current!, { pane: true });
     r.load(build(name, files));
@@ -83,7 +90,7 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
   };
 
   return (
-    <div className="code-screen" data-pane={pane} data-program={shown} style={{ "--files": sizes.files + "px", "--program": sizes.program + "px" }}>
+    <div className="code-screen" data-pane={pane} data-files={filesShown} style={{ "--files": sizes.files + "px", "--program": sizes.program + "px" }}>
       <div className="panes">
         {(Object.keys(panes) as Pane[]).map(p => (
           <button key={p} className={"btn" + (p === pane ? " is-selected" : "")} aria-pressed={p === pane} onClick={() => { setPane(p); if (p === "program") setShown(true); }}>
@@ -97,6 +104,7 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
 
       <div className="work">
         <div className="open-files">
+          <Toggle what="files" svg={icons.files} shown={filesShown} onClick={() => setFilesShown(!filesShown)} />
           <div className="open-list">
             {tabs.map(path => (
               <div key={path} className={"open-file" + (path === active ? " is-active" : "")} title={path} onAuxClick={e => e.button === 1 && closeTab(path)}>
@@ -105,9 +113,7 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
               </div>
             ))}
           </div>
-          <button className={"btn btn-icon toggle" + (shown ? " is-selected" : "")} aria-pressed={shown} aria-label="Show program" title={shown ? "Hide program" : "Show program"} onClick={() => setShown(!shown)}>
-            <Icon svg={icons.program} />
-          </button>
+          <Toggle what="program" svg={icons.program} shown={shown} onClick={() => setShown(!shown)} />
         </div>
         {active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
@@ -119,6 +125,12 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
     </div>
   );
 }
+
+const Toggle = ({ what, svg, shown, onClick }: { what: string; svg: string; shown: boolean; onClick: () => void }) => (
+  <button className={"btn btn-icon toggle" + (shown ? " is-selected" : "")} aria-pressed={shown} aria-label={"Show " + what} title={(shown ? "Hide " : "Show ") + what} onClick={onClick}>
+    <Icon svg={svg} />
+  </button>
+);
 
 function Split({ label, size, flip, onSize }: { label: string; size: number; flip?: boolean; onSize: (size: number) => void }) {
   const from = useRef<{ x: number; size: number }>(undefined);

@@ -5,6 +5,7 @@ export { default as collapse } from "@tabler/icons/outline/copy-minus.svg?raw";
 export { default as css } from "@tabler/icons/outline/file-type-css.svg?raw";
 export { default as dots } from "@tabler/icons/outline/dots.svg?raw";
 export { default as file } from "@tabler/icons/outline/file.svg?raw";
+export { default as files } from "@tabler/icons/outline/layout-sidebar.svg?raw";
 export { default as folder } from "@tabler/icons/outline/folder.svg?raw";
 export { default as folderOpen } from "@tabler/icons/outline/folder-open.svg?raw";
 export { default as html } from "@tabler/icons/outline/file-type-html.svg?raw";
