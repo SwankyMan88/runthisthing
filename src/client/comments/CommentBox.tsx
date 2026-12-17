@@ -21,9 +21,9 @@ const ways: [string, string, string][] = [
   ["@", "name", ""],
 ];
 
-type Props = { label: string; button: string; start?: string; side?: ReactNode; onSend: (text: string) => void; onCancel?: () => void };
+type Props = { label: string; button: string; start?: string; side?: ReactNode; tools?: ReactNode; above?: ReactNode; onSend: (text: string) => void; onCancel?: () => void };
 
-export function CommentBox({ label, button, start = "", side, onSend, onCancel }: Props) {
+export function CommentBox({ label, button, start = "", side, tools, above, onSend, onCancel }: Props) {
   const [text, setText] = useState(start);
   const [used, setUsed] = useState(!!onCancel);
   const [panel, setPanel] = useState<"Format" | "Preview">();
@@ -99,12 +99,13 @@ export function CommentBox({ label, button, start = "", side, onSend, onCancel }
         {!used && side}
       </div>
       {used && <>
-        <div className="box-do" onMouseDown={e => e.preventDefault() /* keeps you in the box */}>
+        <div className="box-do" onMouseDown={e => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); /* keeps you in the box */ }}>
           {(["Format", "Preview"] as const).map(p => (
             <button key={p} type="button" className={"btn" + (p === panel ? " is-selected" : "")} aria-label={p} title={p} aria-expanded={p === panel} onClick={() => setPanel(p === panel ? undefined : p)}>
               <span><Icon svg={p === "Format" ? icons.markdown : icons.eye} /><span className="word">{p}</span></span>
             </button>
           ))}
+          {tools}
           <span className={left < 0 ? "is-error" : "quiet"}>{left < 200 && `${left} left`}</span>
           {onCancel && <button type="button" className="btn" onClick={onCancel}><span>Cancel</span></button>}
           <button className="btn btn-main" disabled={!ready}><span>{button}</span></button>
@@ -121,6 +122,7 @@ export function CommentBox({ label, button, start = "", side, onSend, onCancel }
         )}
         {panel === "Preview" && (
           <div className="box-panel">
+            {above}
             {text.trim() ? <div className="doc" dangerouslySetInnerHTML={{ __html: format(text) }} /> : <p className="quiet">Write something to see it here.</p>}
           </div>
         )}

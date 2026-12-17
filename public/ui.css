@@ -420,6 +420,22 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .spoiler:not(.is-shown) * { visibility: hidden; }
 .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
+/* news */
+.post-card { width: min(260px, 100%); margin: 6px 0 8px; }
+.post-card.card { border-radius: 4px 4px 12px 12px; }
+.post-card .card-thumb { border-radius: 4px 4px 0 0; }
+.card-empty .icon-box svg { width: 40%; height: 40%; }
+.activity { padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
+.activity .avatar { width: 24px; height: 24px; margin: 0 6px; font-size: 12px; }
+.activity .comment-body { padding-top: 1px; }
+.activity .doc { margin-top: 4px; padding-left: 10px; border-left: 3px solid var(--press); }
+.activity .comment-body > a { color: inherit; font-weight: 600; text-decoration: none; }
+.activity .comment-body > a:is(:hover, .where) { text-decoration: underline; }
+.activity .tiny-thumb { display: inline-grid; margin: 0 6px 0 2px; border-radius: 4px; vertical-align: middle; }
+.thread[hidden] { display: none; }
+.box-do select { max-width: 160px; padding: 0 8px; text-overflow: ellipsis; }
+.box-do select option { background: var(--bg); color: var(--text); }
+
 .comment-box { margin: 0 0 8px; }
 .box-row { display: flex; align-items: start; gap: 12px; }
 .box-row > :first-child { flex: 1; min-width: 0; }

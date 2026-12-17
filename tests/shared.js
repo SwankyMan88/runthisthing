@@ -39,7 +39,7 @@ const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 const header = user => `<header class="header">
   <div>
     <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side">${icon("menu-2")}</button>
-    <a class="logo" href="#home">RunThisThing</a>
+    <a class="logo" href="news.html">RunThisThing</a>
   </div>
   <form class="search" role="search" action="#search">
     ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search programs">
@@ -121,7 +121,7 @@ const mine = ["Space Dodge", "Hills", "Circles", "Snake but worse", "A really lo
 const sidebar = (programs, page) => `<div>
   <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
-    ${[["news", "News", "#news"], ["world", "Community", "community.html"]].map(([image, name, to]) => {
+    ${[["news", "News", "news.html"], ["world", "Community", "community.html"]].map(([image, name, to]) => {
       const here = name.toLowerCase() === page;
       return `<a class="btn${here ? " is-selected" : ""}" ${here ? 'aria-current="page"' : ""} href="${to}"><span>${icon(image)}${name}</span></a>`;
     }).join("")}
