@@ -10,7 +10,7 @@ import { languageFor } from "../editor/Editor.tsx";
 import "../editor/editor.css";
 import { isFolder, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
-import { button, link, make, send } from "./parts.ts";
+import { button, link, make, send, waiting } from "./parts.ts";
 
 type Program = { id: string; updated: number; canSave: boolean; files: Record<string, string> };
 type Links = { suggestion: (n: number) => string; person: (name: string) => string; program: (id: string) => string; done: () => void };
@@ -18,6 +18,7 @@ type Links = { suggestion: (n: number) => string; person: (name: string) => stri
 const state = (s: { closed: number | null; accepted: number }) => s.accepted ? "Accepted" : s.closed ? "Closed" : "Open";
 
 export async function listSuggestions(box: HTMLElement, id: string, to: Links) {
+  waiting(box, "text");
   const { data, error } = await api(`/programs/${id}/suggestions`);
   if (error || !data.length) return box.replaceChildren(make("p", "quiet", error || "No suggestions yet."));
   const list = make("ul", "person-list");
@@ -32,6 +33,7 @@ export async function listSuggestions(box: HTMLElement, id: string, to: Links) {
 
 export async function openSuggestion(box: HTMLElement, program: Program, n: string, to: Links) {
   const at = `/programs/${program.id}/suggestions/${encodeURIComponent(n)}`;
+  waiting(box, "text");
   const { data: s, error } = await api(at);
   if (error) return box.replaceChildren(make("p", "quiet", error));
 

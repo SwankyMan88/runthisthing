@@ -1,7 +1,7 @@
 // Who can change the code: the list, and inviting people
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { button, link, make, send, sure } from "./parts.ts";
+import { button, link, make, send, sure, waiting } from "./parts.ts";
 
 type Program = { id: string; name: string; isOwner: boolean };
 type Person = { name: string; isOwner: number; updated: number | null };
@@ -9,6 +9,7 @@ type Links = { person: (name: string) => string; done: () => void };
 
 export async function openDevelopers(box: HTMLElement, program: Program, me: string | undefined, to: Links) {
   const at = `/programs/${program.id}/developers`;
+  waiting(box, "text");
   const { data, error } = await api(at);
   if (error) return box.replaceChildren(make("p", "quiet", error));
   const { people, invited, invitedYou } = data as { people: Person[]; invited: string[]; invitedYou: boolean };

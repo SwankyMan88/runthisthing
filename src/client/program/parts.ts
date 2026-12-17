@@ -10,6 +10,16 @@ export const button = (text: string, kind: string, onclick: () => void) => {
   return b;
 };
 
+/** Fills an empty box with a loader while the server answers. It only shows if that takes a moment, and anything already there stays */
+export function waiting(box: HTMLElement, kind: "page" | "text") {
+  if (box.childElementCount) return;
+  const loader = make("div", kind === "page" ? "wander" : "skeleton");
+  loader.role = "status";
+  loader.ariaLabel = "Loading";
+  for (let i = 0; i < 3; i++) loader.append(make("i"));
+  box.replaceChildren(loader);
+}
+
 /** Calls the server while the button shows it's loading */
 export async function send(b: HTMLElement, call: () => ReturnType<typeof api>) {
   if (b.classList.contains("is-loading")) return;

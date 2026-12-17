@@ -789,3 +789,47 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .screen iframe:not(.is-next), .cover:not([hidden]), .discussion { animation: none; }
   .screen:has(> iframe.is-next) .cover::after { animation-duration: 0s; }
 }
+
+/* loading a page. Wander is from SpinKit, MIT license, copyright (c) 2020 Tobias Ahlin: github.com/tobiasahlin/SpinKit */
+.wander {
+  --size: 40px;
+  --far: calc(var(--size) * .75);
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  margin: 48px auto;
+}
+.wander i { position: absolute; top: 0; left: 0; width: 20%; height: 20%; background: var(--main); animation: wander 2s ease-in-out -2s infinite both; }
+.wander i:nth-child(2) { animation-delay: -.5s; }
+.wander i:nth-child(3) { animation-delay: -1s; }
+
+@keyframes wander {
+  0% { transform: rotate(0deg); }
+  25% { transform: translateX(var(--far)) rotate(-90deg) scale(.6); }
+  50% { transform: translateX(var(--far)) translateY(var(--far)) rotate(-179deg); }
+  50.1% { transform: translateX(var(--far)) translateY(var(--far)) rotate(-180deg); }
+  75% { transform: translateX(0) translateY(var(--far)) rotate(-270deg) scale(.6); }
+  100% { transform: rotate(-360deg); }
+}
+
+/* loading words: grey lines where they'll be, with a soft shine going across */
+.skeleton { display: grid; gap: 10px; max-width: 480px; padding: 8px 0; }
+.skeleton i {
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--press) 30%, var(--hover) 50%, var(--press) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.skeleton i:first-child { width: 60%; height: 18px; }
+.skeleton i:last-child { width: 80%; }
+
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* both wait a moment before showing, so quick loads never flash them */
+.wander, .skeleton { animation: fade-in .2s ease-out .4s both; visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wander i, .skeleton i { animation: none; }
+  .wander { animation-duration: 0s; }
+  .skeleton { animation-duration: 0s; }
+}
