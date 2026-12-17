@@ -1,0 +1,132 @@
+// Header, sidebar, icons and fake data for the test pages. Icons are from tabler/tabler-icons (MIT)
+
+document.body.insertAdjacentHTML("afterbegin", `<svg style="display: none">
+  <symbol id="player-play" viewBox="0 0 24 24"><path d="M7 4v16l13 -8l-13 -8"/></symbol>
+  <symbol id="git-fork" viewBox="0 0 24 24"><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/></symbol>
+  <symbol id="thumb-up" viewBox="0 0 24 24"><path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
+  <symbol id="menu-2" viewBox="0 0 24 24"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
+  <symbol id="news" viewBox="0 0 24 24"><path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1 -4 0v-13a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1v12a3 3 0 0 0 3 3h11"/><path d="M8 8l4 0"/><path d="M8 12l4 0"/><path d="M8 16l4 0"/></symbol>
+  <symbol id="world" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
+  <symbol id="circle-x" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M10 10l4 4m0 -4l-4 4"/></symbol>
+  <symbol id="alert-triangle" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"/><path d="M12 16h.01"/></symbol>
+  <symbol id="info-circle" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></symbol>
+  <symbol id="circle-check" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/></symbol>
+  <symbol id="player-stop" viewBox="0 0 24 24"><path d="M5 7a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -10"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
+  <symbol id="maximize" viewBox="0 0 24 24"><path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path d="M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.7 10.7l6.6 -3.4"/><path d="M8.7 13.3l6.6 3.4"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"/><path d="M5 21v-7"/></symbol>
+  <symbol id="terminal-2" viewBox="0 0 24 24"><path d="M8 9l3 3l-3 3"/><path d="M13 15l3 0"/><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12"/></symbol>
+  <symbol id="chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6l6 -6"/></symbol>
+</svg>`);
+
+const $ = id => document.getElementById(id);
+const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
+const header = user => `<header class="header">
+  <div>
+    <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side">${icon("menu-2")}</button>
+    <a class="logo" href="#home">RunThisThing</a>
+  </div>
+  <form class="search" role="search" action="#search">
+    ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search programs">
+  </form>
+  <div>
+    <a class="btn btn-icon phone" href="#search" aria-label="Search">${icon("search")}</a>
+    <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="#new"><span>${icon("plus")}New program</span></a>
+    ${user ? `<a class="btn btn-main btn-icon phone" href="#new" aria-label="New program">${icon("plus")}</a>
+    <button class="btn btn-icon" aria-label="Notifications, ${user.unread} new">${icon("bell")}<span class="badge">${user.unread}</span></button>
+    <button class="btn btn-icon" aria-label="Your profile"><span class="avatar">${user.name[0].toUpperCase()}</span></button>` :
+    `<a class="btn" href="#signin"><span>Sign in</span></a>
+    <a class="btn btn-main" href="#signup"><span>Sign up</span></a>`}
+  </div>
+</header>`;
+
+const pick = (row, then) => row.onclick = e => {
+  const b = e.target.closest(".btn");
+  if (!b) return;
+  row.querySelector(".is-selected")?.classList.remove("is-selected");
+  b.classList.add("is-selected");
+  then?.(b);
+};
+
+// fake programs, delete later
+const art = (w, h, body) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`);
+const programs = [
+  ["Space Dodge", "orbitkid", 1284, 96, 3, art(200, 200, '<path fill="#12122b" d="M0 0h200v200H0z"/><g fill="#fff"><circle cx="30" cy="40" r="2"/><circle cx="160" cy="30" r="3"/><circle cx="60" cy="120" r="2"/><circle cx="175" cy="110" r="2"/></g><circle cx="140" cy="70" r="22" fill="#b98a5a"/><circle cx="50" cy="75" r="13" fill="#8c8c99"/><path fill="#ff5d5d" d="M100 130l20 45H80z"/>')],
+  ["Hills (wide, gets cropped)", "pixelfern", 128400, 1520, 12, art(400, 200, '<path fill="#9fd8ff" d="M0 0h400v200H0z"/><circle cx="200" cy="60" r="26" fill="#ffd84d"/><path fill="#5aa552" d="M0 200q100-120 200-40t200-30v70z"/>')],
+  ["A really long program name that won't fit", "someone-with-a-long-username", 7, 0, 1, art(200, 200, '<path fill="#fff" d="M0 0h200v200H0z"/><g fill="none" stroke="#222" stroke-width="4"><circle cx="100" cy="100" r="70"/><circle cx="100" cy="100" r="45"/><circle cx="100" cy="100" r="20"/></g>')],
+  ["No thumbnail yet", "newperson", 0, 0, 1, ""],
+];
+const short = new Intl.NumberFormat("en", { notation: "compact" });
+const count = (icon, n, word) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
+
+// more fake programs, delete later
+const square = hue => art(24, 24, `<path fill="hsl(${hue} 60% 45%)" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="6" fill="#fff"/>`);
+const mine = ["Space Dodge", "Hills", "Circles", "Snake but worse", "A really long program name that won't fit", "Untitled", "Clock", "Maze", "Paint", "Pong", "Fireworks", "Calculator", "Rain", "Tic tac toe"]
+  .map((name, i) => [name, i === 5 ? "" : square(i * 47)]);
+
+const sidebar = programs => `<div>
+  <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
+  <nav id="pages" aria-label="Site">
+    <a class="btn" href="#news"><span>${icon("news")}News</span></a>
+    <a class="btn" href="#community"><span>${icon("world")}Community</span></a>
+  </nav>
+  <hr>
+  ${!programs ? `<p class="quiet">Sign up to save your programs.</p><a class="btn btn-main" href="#signup"><span>Sign up</span></a>` : `
+  <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="#new" aria-label="New program">${icon("plus")}</a></div>
+  ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
+  <ul id="mine"></ul>
+  <p class="quiet" id="none" hidden></p>
+  <div class="side-row">
+    <button class="btn" id="more"><span>Show more</span></button>
+    ${programs.length ? `<a class="btn" href="#all"><span>View all</span></a>` : ""}
+  </div>`}
+</div>`;
+
+const side = $("side");
+const small = matchMedia("(max-width: 768px)");
+const sync = () => $("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open;
+
+const show = (who, page) => {
+  const programs = { user: mine, fresh: [], out: null }[who];
+  $("header").innerHTML = header(programs && { name: "orbitkid", unread: 3 });
+  side.innerHTML = sidebar(programs);
+
+  $("menu").onclick = () => {
+    if (small.matches) { side.close(); side.showModal(); }
+    else side.open = !side.open;
+    sync();
+  };
+  $("close").onclick = () => side.close();
+  pick($("pages"), b => {
+    side.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    b.ariaCurrent = "page";
+  });
+  side.querySelector(`[href="#${page}"]`)?.click();
+  sync();
+  if (!programs) return;
+
+  let max = 5;
+  const list = () => {
+    const find = $("find")?.value.trim().toLowerCase() ?? "";
+    const found = programs.filter(([name]) => name.toLowerCase().includes(find));
+    $("mine").innerHTML = found.slice(0, max).map(([name, img]) => `<li><a class="btn" href="#program" title="${name}"><span>
+      ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#player-play"/></svg>`}<span class="cut">${name}</span></span></a></li>`).join("");
+    $("more").hidden = found.length <= max;
+    $("none").hidden = found.length > 0;
+    $("none").textContent = programs.length ? "Nothing found." : "Programs you make will show up here.";
+  };
+  $("more").onclick = () => { max += 5; list(); };
+  if ($("find")) $("find").oninput = () => { max = 5; list(); };
+  list();
+};
+
+side.onclose = sync;
+side.onclick = e => e.target === side && side.matches(":modal") && side.close();
+small.onchange = () => { side.close(); side.open = !small.matches; sync(); };
