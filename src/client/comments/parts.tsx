@@ -17,7 +17,7 @@ export const Votes = ({ on, off, onVote }: { on: Scored; off: boolean; onVote: (
 const usual = ["Mean or bullying", "Spam", "Shares personal information", "Not appropriate", "Something else"];
 export const showModal = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };
 
-type AskProps = { what: "delete" | "report"; thing: string; by: string; reasons?: string[]; onClose: () => void; onDelete?: () => void; onReport: () => void };
+type AskProps = { what: "delete" | "report"; thing: string; by: string; reasons?: string[]; onClose: () => void; onDelete?: () => void; onReport: (reason: string, details: string) => void };
 
 export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onReport }: AskProps) => (
   <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={onClose}>
@@ -28,8 +28,11 @@ export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onRep
         <button className="btn btn-danger" onClick={onDelete}><span>Delete</span></button>
       </form>
     </> : (
-      // TODO: send the reason and details to the moderators
-      <form method="dialog" onSubmit={e => { if ((e.nativeEvent as SubmitEvent).submitter?.dataset.send) onReport(); }}>
+      // TODO: only comments send these so far
+      <form method="dialog" onSubmit={e => {
+        const said = new FormData(e.currentTarget);
+        if ((e.nativeEvent as SubmitEvent).submitter?.dataset.send) onReport(String(said.get("reason")), String(said.get("details")));
+      }}>
         <fieldset>
           <legend id="ask">What's wrong with {thing === "profile" ? `${by}'s profile` : `this ${thing} by ${by}`}?</legend>
           {reasons.map(r => <label key={r}><input type="radio" name="reason" value={r} required />{r}</label>)}

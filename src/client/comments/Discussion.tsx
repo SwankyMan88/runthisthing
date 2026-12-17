@@ -1,7 +1,9 @@
 // The Discussion screen: comments, and one level of replies under each
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
+import { Avatar } from "../Card.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
@@ -14,6 +16,7 @@ export type Comment = Scored & {
   id: string;
   parent?: string;
   by: string;
+  img?: string;
   at: Date;
   text: string;
   edited?: Date;
@@ -23,10 +26,21 @@ export type Comment = Scored & {
   deleted?: boolean;
   reported?: boolean;
 };
-type Props = { user?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; onCount?: (n: number) => void };
+type Props = { user?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; onCount?: (n: number) => void; saveTo?: string; img?: string };
+type Change = (id: string, to: Partial<Comment>) => Promise<string>;
 
-// TODO: everything here only changes this page, and muting does nothing yet. It needs the server, and a Durable Object so new comments show up live
-export function Discussion({ user, owner, developers, start, ownerIs = "Owner", onCount }: Props) {
+export async function loadComments(from: string): Promise<{ comments: Comment[]; error: string }> {
+  const { data, error } = await api(from);
+  return { error, comments: error ? [] : data.map((c: any) => ({
+    ...c, id: String(c.id), parent: c.parent ? String(c.parent) : undefined, by: c.by ?? "", at: new Date(c.created),
+    edited: c.edited ? new Date(c.edited) : undefined, vote: c.vote ?? undefined,
+    pinned: !!c.pinned, locked: !!c.locked, muted: !!c.muted, deleted: !!c.deleted, reported: !!c.reported,
+  })) };
+}
+
+// Without saveTo it only changes this page
+// TODO: muting does nothing until there are notifications, and new comments need a Durable Object to show up live
+export function Discussion({ user, owner, developers, start, ownerIs = "Owner", onCount, saveTo, img }: Props) {
   const [all, setAll] = useState(start);
   const [sort, setSort] = useState<"Recent" | "Top">("Recent");
   const [target, setTarget] = useState("");
@@ -41,23 +55,42 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
     return () => { clearInterval(timer); removeEventListener("hashchange", look); };
   }, []);
 
-  useEffect(() => onCount?.(all.filter(c => !c.deleted).length), [all]);
+  useEffect(() => { onCount?.(all.filter(c => !c.deleted).length); }, [all]);
 
-  const change = (id: string, to: Partial<Comment>) => setAll(old => old.map(c => c.id === id ? { ...c, ...to } : c));
-  const post = (text: string, parent?: string) => {
-    setAll(old => [...old, { id: crypto.randomUUID(), parent, by: user!, at: new Date(), text, up: 0, down: 0 }]);
+  const send = async (path: string, body: object, method: string) => saveTo ? api(saveTo + path, body, method) : { data: {} as any, error: "" };
+  const set = (id: string, to: Partial<Comment>) => setAll(old => old.map(c => c.id === id ? { ...c, ...to } : c));
+  const change: Change = async (id, to) => {
+    const before = all.find(c => c.id === id)!;
+    set(id, to);
+    const { error } = await send("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : to, "PATCH");
+    if (error) set(id, Object.fromEntries(Object.keys(to).map(k => [k, before[k as keyof Comment]])));
+    return error;
+  };
+  const post = async (text: string, parent?: string) => {
+    const { data, error } = await send("", { text, parent }, "POST");
+    if (error) return error;
+    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0 }]);
     if (!parent) setSort("Recent");
+    return "";
   };
   const repliesTo = (id: string) => all.filter(c => c.parent === id).sort((a, b) => +a.at - +b.at);
-  const remove = (c: Comment) => {
+  const remove = async (c: Comment) => {
+    const { error } = await send("/" + c.id, {}, "DELETE");
+    if (error) return tell(error);
     // a comment with replies leaves a gap, so the thread still makes sense
-    if (repliesTo(c.id).length) change(c.id, { deleted: true, text: "", pinned: false });
+    if (repliesTo(c.id).length) set(c.id, { deleted: true, text: "", pinned: false });
     else setAll(old => old.filter(x => x.id !== c.id));
   };
 
-  const top = all.filter(c => !c.parent).sort((a, b) =>
+  const report = async (c: Comment, reason: string, details: string) => {
+    const { error } = await send(`/${c.id}/report`, { reason, details }, "POST");
+    if (error) tell(error);
+    else set(c.id, { reported: true });
+  };
+
+  const top = all.filter(c => !c.parent && (!c.deleted || repliesTo(c.id).length)).sort((a, b) =>
     +!!b.pinned - +!!a.pinned || (sort === "Top" ? score(b) - score(a) : 0) || +b.at - +a.at);
-  const shared = { user, owner, ownerIs, developers, target, post, change, ask: setAsking };
+  const shared = { user, owner, ownerIs, developers, target, post, change, unhide: (id: string) => set(id, { reported: false }), ask: setAsking };
 
   const sorts = top.length > 1 && (
     <div className="tabs">
@@ -71,7 +104,7 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
     <div className="discussion">
       {user
         ? <CommentBox label="Write a comment" button="Comment" side={sorts} onSend={text => post(text)} />
-        : <div className="box-row"><p><a href="#signin">Sign in</a> or <a href="#signup">sign up</a> to comment.</p>{sorts}</div>}
+        : <div className="box-row"><p><a href="account.html">Sign in</a> or <a href="account.html?up">sign up</a> to comment.</p>{sorts}</div>}
 
       {!top.length && <p className="quiet">No comments yet.</p>}
       {top.map(c => <One key={c.id} comment={c} replies={repliesTo(c.id)} {...shared} />)}
@@ -79,12 +112,14 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
       {asking && (
         <Ask
           what={asking.what} thing="comment" by={asking.comment.by} onClose={() => setAsking(undefined)}
-          onDelete={() => remove(asking.comment)} onReport={() => change(asking.comment.id, { reported: true })}
+          onDelete={() => remove(asking.comment)} onReport={(reason, details) => report(asking.comment, reason, details)}
         />
       )}
     </div>
   );
 }
+
+const tell = (error: string) => alert(error); // TODO: a nicer message
 
 type OneProps = {
   comment: Comment;
@@ -94,20 +129,30 @@ type OneProps = {
   ownerIs: string;
   developers: string[];
   target: string;
-  post: (text: string, parent?: string) => void;
-  change: (id: string, to: Partial<Comment>) => void;
+  post: (text: string, parent?: string) => Promise<string>;
+  change: Change;
+  unhide: (id: string) => void;
   ask: (what: { what: "delete" | "report"; comment: Comment }) => void;
   thread?: Comment;
   onReply?: () => void; // replies hand this up, so threads stay one level deep
 };
 
 function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OneProps) {
-  const { user, owner, ownerIs, developers, target, post, change, ask } = shared;
+  const { user, owner, ownerIs, developers, target, post, unhide, ask } = shared;
   const [open, setOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const box = useRef<HTMLElement>(null);
+  const busy = useRef(false);
+  const change: Change = async (id, to) => {
+    if (busy.current) return "";
+    busy.current = true;
+    const error = await shared.change(id, to);
+    busy.current = false;
+    if (error && to.text === undefined) tell(error); // the box shows its own
+    return error;
+  };
   const mine = c.by === user;
   const develops = !!user && developers.includes(user);
   const canReply = thread.locked ? develops : !!user;
@@ -135,10 +180,10 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
   const hidden = c.deleted ? "This comment was deleted." : c.reported ? "You reported this comment." : "";
   return (
     <article ref={box} className={"comment" + (c.id === target ? " is-target" : "")} id={"comment-" + c.id} aria-label={hidden || "Comment by " + c.by}>
-      <span className="avatar" aria-hidden="true">{hidden ? "" : c.by[0]!.toUpperCase()}</span>
+      <Avatar name={hidden ? "" : c.by} img={hidden ? "" : c.img} />
       <div className="comment-body">
         {hidden ? (
-          <p className="quiet">{hidden} {c.reported && <button className="link" onClick={() => change(c.id, { reported: false })}>Show it</button>}</p>
+          <p className="quiet">{hidden} {c.reported && <button className="link" onClick={() => unhide(c.id)}>Show it</button>}</p>
         ) : <>
           <div className="comment-top">
             <a className="cut" href={profileOf(c.by)}>{c.by}</a>
@@ -153,7 +198,11 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
             <button className="btn btn-icon" aria-label={"Options for this comment by " + c.by} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
           </div>
           {editing
-            ? <CommentBox label="Edit your comment" button="Save" start={c.text} onCancel={() => setEditing(false)} onSend={text => { if (text !== c.text) change(c.id, { text, edited: new Date() }); setEditing(false); }} />
+            ? <CommentBox label="Edit your comment" button="Save" start={c.text} onCancel={() => setEditing(false)} onSend={async text => {
+                const error = text === c.text ? "" : await change(c.id, { text, edited: new Date() });
+                if (!error) setEditing(false);
+                return error;
+              }} />
             : <Text text={c.text} />}
         </>}
 
@@ -171,7 +220,11 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
           <div className="thread">
             {open && replies.map(r => <One key={r.id} comment={r} thread={c} {...shared} onReply={() => setReplyTo(r.by === user ? "" : `@${r.by} `)} />)}
             {replyTo !== undefined && (
-              <CommentBox key={replyTo} label={"Reply to " + (replyTo.slice(1).trim() || c.by)} button="Reply" start={replyTo} onCancel={() => setReplyTo(undefined)} onSend={text => { post(text, c.id); setReplyTo(undefined); setOpen(true); }} />
+              <CommentBox key={replyTo} label={"Reply to " + (replyTo.slice(1).trim() || c.by)} button="Reply" start={replyTo} onCancel={() => setReplyTo(undefined)} onSend={async text => {
+                const error = await post(text, c.id);
+                if (!error) { setReplyTo(undefined); setOpen(true); }
+                return error;
+              }} />
             )}
           </div>
         )}

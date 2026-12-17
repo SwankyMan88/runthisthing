@@ -86,6 +86,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
         (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
         (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
+        (SELECT count(*) FROM comments WHERE program = p.id AND deleted = 0) AS comments,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from LEFT JOIN people fo ON fo.id = f.owner
       WHERE p.id = ?`).bind(id).first<{ owner?: string }>();

@@ -224,7 +224,7 @@ const programTop = (selected, name, real) => {
   </div>
 
   <nav class="tabs program-tabs" aria-label="Program">
-    ${tabs.map(([tab, image, to, n]) => `<a class="btn ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(image)}<span class="word">${tab}${n ? ` <span class="quiet">${n}</span>` : ""}</span></span></a>`).join("")}
+    ${tabs.map(([tab, image, to, n]) => `<a class="btn ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(image)}<span class="word">${tab}<span class="quiet">${n ? " " + n : ""}</span></span></span></a>`).join("")}
   </nav>`;
   $("name").textContent = name;
   const like = $("like"), others = real ? real.likes - real.liked : 342;

@@ -24,4 +24,4 @@ export const followItems = (b: Bond, set: (b: Bond) => void): Item[] => [
 ];
 
 // TODO: pick the real addresses
-export const profileOf = (name: string) => "profile.html?" + encodeURIComponent(name);
+export const profileOf = (name: string) => "me.html?" + encodeURIComponent(name);

@@ -21,17 +21,19 @@ const ways: [string, string, string][] = [
   ["@", "name", ""],
 ];
 
-type Props = { label: string; button: string; start?: string; side?: ReactNode; tools?: ReactNode; above?: ReactNode; onSend: (text: string) => void; onCancel?: () => void };
+type Props = { label: string; button: string; start?: string; side?: ReactNode; tools?: ReactNode; above?: ReactNode; onSend: (text: string) => void | Promise<string>; onCancel?: () => void };
 
 export function CommentBox({ label, button, start = "", side, tools, above, onSend, onCancel }: Props) {
   const [text, setText] = useState(start);
   const [used, setUsed] = useState(!!onCancel);
   const [panel, setPanel] = useState<"Format" | "Preview">();
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
   const [height, setHeight] = useState<number>();
   const input = useRef<HTMLTextAreaElement>(null);
   const drag = useRef<{ y: number; height: number }>(undefined);
   const left = longest - text.length;
-  const ready = !!text.trim() && left >= 0;
+  const ready = !!text.trim() && left >= 0 && !sending;
 
   useEffect(() => {
     if (!onCancel) return;
@@ -45,9 +47,13 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
     setHeight(undefined);
   };
 
-  const send = () => {
+  const send = async () => {
     if (!ready) return;
-    onSend(text.trim());
+    setSending(true);
+    const problem = await onSend(text.trim());
+    setSending(false);
+    setError(problem ?? "");
+    if (problem) return;
     setText("");
     setPanel(undefined);
     if (document.activeElement !== input.current) close();
@@ -59,7 +65,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
     // like Discord, Enter makes a new line inside a code block
     if (text.slice(0, e.currentTarget.selectionStart).split("```").length % 2 === 0) return;
     e.preventDefault();
-    send();
+    void send();
   };
 
   const add = ([before, example, after]: [string, string, string]) => {
@@ -77,13 +83,13 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
 
   return (
     <form
-      className="comment-box" onSubmit={e => { e.preventDefault(); send(); }}
+      className="comment-box" onSubmit={e => { e.preventDefault(); void send(); }}
       onBlur={e => { if (!text && !panel && !e.currentTarget.contains(e.relatedTarget)) close(); }}
     >
       <div className="box-row">
         <div className="box-input">
           <textarea
-            ref={input} value={text} rows={1} placeholder={label} aria-label={label} style={height ? { height, maxHeight: "none" } : undefined}
+            ref={input} value={text} rows={1} readOnly={sending} placeholder={label} aria-label={label} style={height ? { height, maxHeight: "none" } : undefined}
             onChange={e => setText(e.target.value)} onKeyDown={onKey} onFocus={() => setUsed(true)}
           />
           {used && (
@@ -106,7 +112,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
             </button>
           ))}
           {tools}
-          <span className={left < 0 ? "is-error" : "quiet"}>{left < 200 && `${left} left`}</span>
+          <span className={left < 0 || error ? "is-error" : "quiet"} role="alert">{error || (left < 200 && `${left} left`)}</span>
           {onCancel && <button type="button" className="btn" onClick={onCancel}><span>Cancel</span></button>}
           <button className="btn btn-main" disabled={!ready}><span>{button}</span></button>
         </div>
