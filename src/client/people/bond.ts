@@ -1,4 +1,5 @@
 // How you and someone else follow each other. 2 means best friend, and it only counts when you both do it
+import { api } from "../account/account.ts";
 import type { Item } from "../Menu.tsx";
 
 type Level = 0 | 1 | 2;
@@ -22,6 +23,8 @@ export const followItems = (b: Bond, set: (b: Bond) => void): Item[] => [
   [followWord(b), () => set(toggle(b))],
   ...(friends(b) ? [[b.you === 2 ? "Undo best friends" : "Best friends", () => set(b.you === 2 ? { you: 1, them: 1 } : { ...b, you: 2 })]] satisfies Item[] : []),
 ];
+
+export const saveFollow = async (name: string, b: Bond) => (await api(`/people/${encodeURIComponent(name)}/follow`, { level: b.you }, "PUT")).error;
 
 // TODO: pick the real addresses
 export const profileOf = (name: string) => "me.html?" + encodeURIComponent(name);

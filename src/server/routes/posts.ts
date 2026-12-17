@@ -8,7 +8,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
   const router = Router();
 
   // post and comment are for links to one that's too old to be in here
-  // TODO: only the newest 300 get a chance. Pick them better once there are that many
+  // the newest 300, plus the last month from you and people you follow. TODO: pick them better once there are that many
   router.get("/", async (req, res) => {
     const { results } = await db.prepare(`
       SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
@@ -18,12 +18,15 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
         (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = 1 AND person <> ?1) AS up,
         (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = -1 AND person <> ?1) AS down,
         (SELECT vote FROM post_votes WHERE post = w.id AND person = ?1) AS vote,
-        EXISTS (SELECT 1 FROM muted_posts WHERE post = w.id AND person = ?1) AS muted
+        EXISTS (SELECT 1 FROM muted_posts WHERE post = w.id AND person = ?1) AS muted,
+        coalesce((SELECT 1 + best FROM follows WHERE person = ?1 AND follows = w.author), 0) AS you,
+        coalesce((SELECT 1 + best FROM follows WHERE person = w.author AND follows = ?1), 0) AS them
       FROM posts w JOIN people o ON o.id = w.author LEFT JOIN programs p ON p.id = w.program
-      WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR w.id IN (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
+      WHERE w.id IN (?2, (SELECT post FROM comments WHERE id = ?3)) OR (w.id IN (SELECT id FROM posts ORDER BY created DESC LIMIT 300)
+          OR (w.author = ?1 OR w.author IN (SELECT follows FROM follows WHERE person = ?1)) AND w.created > ?4)
         AND NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post = w.id AND person = ?1)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE kind = 'post' AND target = CAST(w.id AS TEXT) AND person = ?1)
-      ORDER BY w.created DESC`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0).all();
+      ORDER BY w.created DESC`).bind(await userId(req) ?? "", Number(req.query.post) || 0, Number(req.query.comment) || 0, Date.now() - 30 * 86400000).all();
     res.json(results);
   });
 

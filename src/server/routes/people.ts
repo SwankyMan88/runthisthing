@@ -37,7 +37,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     res.json({ name, bio: bio.trim() });
   });
 
-  // TODO: friends once following is saved
+  // you and them are how much the viewer and each person follow each other: 0, 1, or 2 for best friends
   router.get("/people/:name", async (req, res) => {
     const who = await db.prepare(`
       SELECT id, name, bio, joined,
@@ -48,8 +48,42 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that name." });
     const { results: programs } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(who.id!).all();
+    // TODO: page these once someone has thousands
+    const { results: related } = await db.prepare(`
+      SELECT o.name, o.bio, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
+        EXISTS (SELECT 1 FROM follows WHERE person = ?1 AND follows = o.id) AS followed,
+        EXISTS (SELECT 1 FROM follows WHERE person = o.id AND follows = ?1) AS follower,
+        coalesce((SELECT 1 + best FROM follows WHERE person = ?2 AND follows = o.id), 0) AS you,
+        coalesce((SELECT 1 + best FROM follows WHERE person = o.id AND follows = ?2), 0) AS them
+      FROM people o WHERE o.id IN (SELECT follows FROM follows WHERE person = ?1 UNION SELECT person FROM follows WHERE follows = ?1 UNION SELECT ?1)
+      ORDER BY o.name LIMIT 3000`).bind(who.id!, await userId(req) ?? "").all<{ name: string; bio: string; img: string; followed: number; follower: number; you: number; them: number }>();
     delete who.id;
-    res.json({ who, programs });
+    const names = (keep: (p: typeof related[0]) => unknown) => related.filter(keep).map(p => p.name);
+    res.json({
+      who, programs,
+      people: related.map(({ name, bio, img }) => ({ name, bio, img })),
+      lists: { following: names(p => p.followed), followers: names(p => p.follower), friends: names(p => p.followed && p.follower) },
+      bonds: Object.fromEntries(related.filter(p => p.you || p.them).map(p => [p.name, { you: p.you, them: p.them }])),
+    });
+  });
+
+  // 0 unfollows, 1 follows, 2 is best friends and needs them to follow you back.
+  // Anything less than best ends it for them too
+  router.put("/people/:name/follow", async (req, res) => {
+    const me = await userId(req), level = req.body?.level;
+    if (!me) return void res.status(401).json({ error: "Sign in to follow people." });
+    if (![0, 1, 2].includes(level)) return void res.status(400).json({ error: "That request doesn't look right." });
+    const them = await db.prepare("SELECT id FROM people WHERE name = ?").bind(req.params.name).first<{ id: string }>();
+    if (!them) return void res.status(404).json({ error: "Nobody has that name." });
+    if (them.id === me) return void res.status(400).json({ error: "You can't follow yourself." });
+    const [done] = await db.batch([
+      level ? db.prepare(`INSERT INTO follows (person, follows, best) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM people WHERE id = ?1)
+          AND (?3 = 0 OR EXISTS (SELECT 1 FROM follows WHERE person = ?2 AND follows = ?1)) ON CONFLICT DO UPDATE SET best = excluded.best`).bind(me, them.id, level - 1)
+        : db.prepare("DELETE FROM follows WHERE person = ? AND follows = ?").bind(me, them.id),
+      db.prepare("UPDATE follows SET best = 0 WHERE person = ? AND follows = ? AND ? < 2").bind(them.id, me, level),
+    ]);
+    if (level && !done!.meta.changes) return void res.status(403).json({ error: level === 2 ? "You have to follow each other first." : "Pick a name for yourself first." });
+    res.json({});
   });
 
   return router;

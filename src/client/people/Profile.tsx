@@ -1,7 +1,8 @@
 // Someone's profile: who they are, their programs, and the people they know
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Avatar, Card, compact, type Program } from "../Card.tsx";
+import { tell } from "../comments/Discussion.tsx";
 import { Ask, showModal } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
@@ -18,14 +19,15 @@ type Props = {
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
   bonds: Record<string, Bond>;
   save?: (to: Person) => Promise<string>;
+  follow?: (name: string, b: Bond) => Promise<string>;
 };
 
 const step = 24;
 const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Something else"];
 
-// TODO: everything here only changes this page until the server is in. Blocking has to happen there too, or it's easy to get around
-export function Profile({ user, who: start, programs, people, lists, bonds: old, save }: Props) {
+// TODO: blocking and reporting only change this page. Blocking has to happen on the server too, or it's easy to get around
+export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow }: Props) {
   const [who, setWho] = useState(start);
   const [bonds, setBonds] = useState(old);
   const [hash, setHash] = useState(location.hash);
@@ -45,6 +47,16 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   }, []);
 
   const setBond = (name: string, b: Bond) => setBonds(all => ({ ...all, [name]: b }));
+  const busy = useRef(false);
+  const setFollow = async (name: string, b: Bond) => {
+    if (busy.current) return;
+    busy.current = true;
+    const before = bonds[name] ?? strangers;
+    setBond(name, b);
+    const error = await follow?.(name, b);
+    busy.current = false;
+    if (error) { setBond(name, before); tell(error); }
+  };
 
   const list = (v: View) => {
     const has = ({ you, them }: Bond) => v === "friends" ? you > 0 && them > 0 : v === "followers" ? them > 0 : you > 0;
@@ -68,7 +80,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
     setMenu({ x: at.right - 170, y: at.bottom + 4 });
   };
   const items: Item[] = [["Copy link", () => navigator.clipboard.writeText(location.href.split("#")[0]!)]];
-  if (user && !mine) items.push(...followItems(bond, b => setBond(start.name, b)), ["Block", () => setAsking("block")]);
+  if (user && !mine) items.push(...followItems(bond, b => setFollow(start.name, b)), ["Block", () => setAsking("block")]);
   if (!mine) items.push(["Report", () => setAsking("report")]);
 
   if (hidden) return (
@@ -89,7 +101,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
         </div>
         <div className="profile-do">
           {mine && <button className="btn btn-second" onClick={() => setAsking("edit")}><span>Edit</span></button>}
-          {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setBond(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
+          {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setFollow(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
           <button className="btn btn-icon" aria-label={"Options for " + who.name} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
         </div>
       </div>
@@ -130,7 +142,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
                 <a href={profileOf(n)}>{n}</a> <span className="quiet">{n === user ? "You" : user && status(b)}</span>
                 {p.bio && <p className="quiet">{p.bio}</p>}
               </div>
-              {user && n !== user && <button className="btn btn-second" aria-label={`${followWord(b)} ${n}`} onClick={() => setBond(n, toggle(b))}><span>{followWord(b)}</span></button>}
+              {user && n !== user && <button className="btn btn-second" aria-label={`${followWord(b)} ${n}`} onClick={() => setFollow(n, toggle(b))}><span>{followWord(b)}</span></button>}
             </li>
           );
         })}

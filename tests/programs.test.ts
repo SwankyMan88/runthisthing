@@ -391,3 +391,38 @@ test("posts", async () => {
   assert.equal((await write("b", "4")).status, 429);
   close();
 });
+
+test("following", async () => {
+  const { call, db, close } = await start();
+  const follow = async (who: string, name: string, level: unknown) => (await call("PUT", `/people/${name}/follow`, who, { level })).status;
+  const look = async (name: string, who = "") => (await call("GET", "/people/" + name, who)).data;
+  assert.deepEqual([await follow("", "mossy", 1), await follow("a", "mossy", 3), await follow("a", "nobody", 1), await follow("a", "orbitkid", 1), await follow("nameless", "mossy", 1)], [401, 400, 404, 400, 403]);
+
+  await follow("a", "mossy", 1);
+  assert.equal(await follow("a", "mossy", 2), 403); // they don't follow back yet
+  await follow("b", "orbitkid", 1);
+  await follow("c", "orbitkid", 1);
+  const mine = await look("orbitkid", "a");
+  assert.deepEqual(mine.lists, { following: ["mossy"], followers: ["mossy", "newperson"], friends: ["mossy"] });
+  assert.deepEqual(mine.bonds, { mossy: { you: 1, them: 1 }, newperson: { you: 0, them: 1 } });
+  assert.deepEqual((await look("mossy", "c")).bonds, { orbitkid: { you: 1, them: 0 } });
+
+  // best friends, and only the two of them can tell
+  await follow("a", "mossy", 2);
+  await follow("b", "orbitkid", 2);
+  assert.deepEqual([(await look("orbitkid", "a")).bonds.mossy, (await look("mossy", "c")).bonds], [{ you: 2, them: 2 }, { orbitkid: { you: 1, them: 0 } }]);
+  await follow("a", "mossy", 1);
+  assert.deepEqual((await look("orbitkid", "b")).bonds.orbitkid, { you: 1, them: 1 });
+  await follow("a", "mossy", 2);
+  await follow("b", "orbitkid", 2);
+  await follow("a", "mossy", 0);
+  assert.deepEqual([(await look("orbitkid", "b")).bonds.orbitkid, (await look("orbitkid")).lists.following], [{ you: 1, them: 0 }, []]);
+
+  // News knows who you follow, and keeps their posts around longer
+  await follow("a", "mossy", 1);
+  const old = (await call("POST", "/posts", "b", { text: "old" })).data.id;
+  db.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 301) INSERT INTO posts (author, text, created) SELECT 'c', i, CAST(unixepoch('subsec') * 1000 AS INTEGER) + 1000 + i FROM n");
+  const feed = async (who: string) => (await call("GET", "/posts", who)).data.find((p: any) => p.id === old);
+  assert.deepEqual([(await feed("a"))?.you, (await feed("b"))?.you, await feed("c")], [1, 0, undefined]);
+  close();
+});

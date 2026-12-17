@@ -20,13 +20,14 @@ export type Post = Item & {
   program?: Program;
   comments?: Comment[]; // real ones load when you open them
   count?: number;
+  bond?: Bond;
   linked?: string; // the link to one of its comments you came here with
   edited?: Date;
   muted?: boolean;
   hidden?: "hid" | "reported";
   answer?: (yes: boolean) => Promise<string>;
 };
-type Props = { user?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; saves?: boolean };
+type Props = { user?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
 type Change = (id: string, to: Partial<Post>) => Promise<string>;
 
 const step = 15;
@@ -36,14 +37,13 @@ export async function loadPosts(): Promise<{ posts: Post[]; error: string }> {
   const { data, error } = await api("/posts" + (kind ? `?${kind}=${id}` : ""));
   return { error, posts: error ? [] : data.map((p: any) => ({
     id: String(p.id), by: p.by, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text,
-    up: p.up, down: p.down, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
+    up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
     program: p.program ? { id: p.program, name: p.programName, by: p.programBy, img: p.programImg, url: "program.html?" + p.program } : undefined,
   })) };
 }
 
 // Without saves it only changes this page
-// TODO: following isn't saved yet, so real posts don't show it
-export function News({ user, img, bonds: old, programs, start, saves }: Props) {
+export function News({ user, img, bonds: old, programs, start, saves, follow }: Props) {
   const following = Object.keys(old).filter(n => old[n]!.you);
   // only sorted once, so posts don't jump around when you follow someone
   const [all, setAll] = useState(() => feed(start, following, user, following.filter(n => best(old[n]!))));
@@ -115,7 +115,12 @@ export function News({ user, img, bonds: old, programs, start, saves }: Props) {
 
       {all.slice(0, max).map(p => p.did
         ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
-        : <One key={p.id} post={p} hash={hash} user={user} img={img} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={b => setBonds(all => ({ ...all, [p.by]: b }))} ask={what => setAsking({ what, post: p })} />)}
+        : <One key={p.id} post={p} hash={hash} user={user} img={img} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={async b => {
+            const before = bonds[p.by] ?? strangers;
+            setBonds(all => ({ ...all, [p.by]: b }));
+            const error = await follow?.(p.by, b);
+            if (error) { setBonds(all => ({ ...all, [p.by]: before })); tell(error); }
+          }} ask={what => setAsking({ what, post: p })} />)}
       {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
 
       {asking && (
@@ -226,7 +231,7 @@ function One({ post: p, hash, user, img, saves, bond, change: send, setBond, ask
   };
   const items: MenuItem[] = [["Copy link", () => navigator.clipboard.writeText(location.href.split("#")[0] + "#post-" + p.id)]];
   if (user) {
-    if (!mine && p.from !== "site" && !saves) items.push(...followItems(bond, setBond));
+    if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute post" : "Mute post", () => change({ muted: !p.muted })]);
     if (mine) items.push(["Edit", () => setEditing(true)], ["Delete", () => ask("delete")]);
     else items.push(["Hide", () => change({ hidden: "hid" })]);
