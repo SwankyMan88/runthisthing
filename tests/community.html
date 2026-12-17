@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- The Community page with fake data. Not part of the live site -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Community page test</title>
+  <link rel="stylesheet" href="../public/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program">
+    <div class="page-top"><h1>Community</h1><div class="tabs" id="sort"></div></div>
+    <div id="page"></div>
+
+    <p class="quiet">Test versions, not part of the page:</p>
+    <div class="program-do" id="try">
+      <button class="btn is-selected" value="user"><span>Signed in</span></button>
+      <button class="btn" value="out"><span>Signed out</span></button>
+      <button class="btn" value="none"><span>No programs</span></button>
+    </div>
+  </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    // fake programs, delete later. The last number is how many days ago it was made
+    const names = ["Space Dodge", "Hills", "Pong", "Snake but worse", "Fireworks", "Paint", "Maze", "Fish tank", "Clock", "Bouncy balls", "Tic tac toe", "Rain", "Platformer", "Calculator", "Solar system", "Typing test", "Pixel art maker", "Chess", "Cat simulator", "Piano"];
+    const all = Array.from({ length: 70 }, (_, i) => [
+      names[i % 20] + ["", " 2", " remix", " but harder"][Math.floor(i / 20)],
+      ["orbitkid", "pixelfern", "mossy", "newperson", "someone-with-a-long-username"][i % 5],
+      (i * i * 37) % (i % 9 ? 400 : 9000), (i * 7) % 60, 1 + i % 4, i % 11 === 6 ? "" : square(i * 47), i * 1.7,
+    ]);
+
+    // TODO: the server sorts these. Trending should count likes from this week, so old programs can trend again
+    const heat = ([, , likes, , , , days]) => likes / (days + 2) ** 1.5;
+    const sorts = {
+      Trending: (a, b) => heat(b) - heat(a),
+      Recent: (a, b) => a[6] - b[6],
+      Top: (a, b) => b[2] - a[2],
+    };
+
+    const open = version => {
+      show(version === "out" ? "out" : "user", "community");
+      const some = version !== "none";
+      $("sort").hidden = !some;
+      if (some) return cardGrid($("sort"), $("page"), all, sorts, 24);
+      $("page").innerHTML = `<p class="quiet">No programs yet. Make the first one.</p><a class="btn btn-main" href="#new"><span>${icon("plus")}New program</span></a>`;
+    };
+    pick($("try"), b => open(b.value));
+    open("user");
+  </script>
+</body>
+</html>

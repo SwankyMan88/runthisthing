@@ -43,21 +43,9 @@
       const all = version === "none" ? [] : forks;
       $("page").innerHTML = `
         ${from[version] ?? ""}
-        ${all.length ? `<div class="tabs" id="sort"><button class="btn is-selected" value="top"><span>Top</span></button><button class="btn" value="recent"><span>Recent</span></button></div>
-        <div class="cards" id="cards"></div>
-        <button class="btn btn-second" id="more-forks"><span>Show more</span></button>` :
+        ${all.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` :
         `<p class="quiet">No forks yet. Fork it to make your own version.</p><a class="btn btn-main" href="#fork"><span>${icon("git-fork")}Fork</span></a>`}`;
-      if (!all.length) return;
-
-      let max = 12, sorted;
-      const list = () => {
-        $("cards").innerHTML = sorted.slice(0, max).map(f => card(f)).join("");
-        $("more-forks").hidden = sorted.length <= max;
-      };
-      const sort = by => { sorted = by === "top" ? all.toSorted((a, b) => b[2] - a[2]) : all; max = 12; list(); };
-      pick($("sort"), b => sort(b.value));
-      $("more-forks").onclick = () => { max += 12; list(); };
-      sort("top");
+      if (all.length) cardGrid($("sort"), $("forks"), all, { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12);
     };
     pick($("try"), b => open(b.value));
     open("fork");

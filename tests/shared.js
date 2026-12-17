@@ -76,11 +76,35 @@ const count = (icon, n, word) => `<span title="${n} ${word}"><svg role="img" ari
 const card = ([name, by, likes, forks, devs, img], state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
   <div class="card-info">
-    <a class="card-name" href="#program" title="${name}">${name}</a>
+    <a class="card-name" href="run.html" title="${name}">${name}</a>
     <a class="card-by" href="#creator">${by}</a>
     <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
   </div>
 </article>`;
+
+// sort buttons over a grid of cards, with Show more at the end
+const cardGrid = (row, box, all, sorts, step) => {
+  box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more"><span>Show more</span></button>`;
+  const [cards, more] = box.children;
+  let max, sorted;
+  const list = () => {
+    cards.innerHTML = sorted.slice(0, max).map(p => card(p)).join("");
+    more.hidden = sorted.length <= max;
+  };
+  const sort = by => { sorted = all.toSorted(sorts[by]); max = step; list(); };
+  row.innerHTML = Object.keys(sorts).map((by, i) => `<button class="btn${i ? "" : " is-selected"}" value="${by}" aria-pressed="${!i}"><span>${by}</span></button>`).join("");
+  pick(row, b => {
+    for (const other of row.children) other.ariaPressed = other === b;
+    sort(b.value);
+  });
+  more.onclick = () => {
+    const from = max;
+    max += step;
+    list();
+    cards.children[from].querySelector("a").focus({ preventScroll: true }); // keyboards carry on from the new ones
+  };
+  sort(Object.keys(sorts)[0]);
+};
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const ago = date => {
@@ -94,11 +118,13 @@ const square = hue => art(24, 24, `<path fill="hsl(${hue} 60% 45%)" d="M0 0h24v2
 const mine = ["Space Dodge", "Hills", "Circles", "Snake but worse", "A really long program name that won't fit", "Untitled", "Clock", "Maze", "Paint", "Pong", "Fireworks", "Calculator", "Rain", "Tic tac toe"]
   .map((name, i) => [name, i === 5 ? "" : square(i * 47)]);
 
-const sidebar = programs => `<div>
+const sidebar = (programs, page) => `<div>
   <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
-    <a class="btn" href="#news"><span>${icon("news")}News</span></a>
-    <a class="btn" href="#community"><span>${icon("world")}Community</span></a>
+    ${[["news", "News", "#news"], ["world", "Community", "community.html"]].map(([image, name, to]) => {
+      const here = name.toLowerCase() === page;
+      return `<a class="btn${here ? " is-selected" : ""}" ${here ? 'aria-current="page"' : ""} href="${to}"><span>${icon(image)}${name}</span></a>`;
+    }).join("")}
   </nav>
   <hr>
   ${!programs ? `<p class="quiet">Sign up to save your programs.</p><a class="btn btn-main" href="#signup"><span>Sign up</span></a>` : `
@@ -119,7 +145,7 @@ const sync = () => $("menu").ariaExpanded = small.matches ? side.matches(":modal
 const show = (who, page) => {
   const programs = { user: mine, fresh: [], out: null }[who];
   $("header").innerHTML = header(programs && { name: "orbitkid", unread: 3 });
-  side.innerHTML = sidebar(programs);
+  side.innerHTML = sidebar(programs, page);
 
   $("menu").onclick = () => {
     if (small.matches) { side.close(); side.showModal(); }
@@ -131,7 +157,6 @@ const show = (who, page) => {
     side.querySelector("[aria-current]")?.removeAttribute("aria-current");
     b.ariaCurrent = "page";
   });
-  side.querySelector(`[href="#${page}"]`)?.click();
   sync();
   if (!programs) return;
 

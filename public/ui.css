@@ -336,6 +336,11 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 /* program page */
 .program { padding: 16px; }
+.page-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.page-top .tabs { margin: 0; }
+.page-top .tabs[hidden] { display: none; }
+.show-more { display: grid; margin: 16px auto; }
+.show-more[hidden] { display: none; }
 .program h1 { margin: 0; font-size: 24px; line-height: 1.3; overflow-wrap: anywhere; }
 .program-top { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
 .program-top p { margin: 0; font-size: 14px; }
