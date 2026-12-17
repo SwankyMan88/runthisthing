@@ -110,8 +110,12 @@ svg:has(> use), .icon-tabler {
   visibility: hidden;
 }
 
-.is-loading > span { visibility: hidden; }
-.is-loading::after { visibility: visible; animation: dots 1.2s steps(1) infinite; }
+/* quick waits never show "Loading...", it only fades in if it takes a moment */
+.is-loading > span { animation: fade-out .15s ease-out .4s both; }
+.is-loading::after { animation: fade-in .15s ease-out .4s both, dots 1.2s steps(1) .4s infinite; }
+
+@keyframes fade-in { from { visibility: visible; opacity: 0; } to { visibility: visible; opacity: 1; } }
+@keyframes fade-out { to { visibility: hidden; opacity: 0; } }
 
 @keyframes dots {
   0% { clip-path: inset(0 .7em 0 0); }
@@ -121,7 +125,8 @@ svg:has(> use), .icon-tabler {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-loading::after { animation: none; }
+  .is-loading::after { animation: fade-in 0s .4s both; }
+  .is-loading > span { animation-duration: 0s; }
 }
 
 .cards {
@@ -161,8 +166,10 @@ svg:has(> use), .icon-tabler {
 }
 
 .card.is-disabled .card-thumb { filter: grayscale(1); opacity: .4; }
-.card.is-loading > * { visibility: hidden; }
+.card.is-loading > * { animation: fade-out .15s ease-out .4s both; }
 .card.is-loading::after {
+  visibility: hidden;
+  animation: fade-in .15s ease-out .4s both;
   content: "Loading...";
   position: absolute;
   inset: 0 0 35%;
@@ -758,4 +765,27 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .btn, .card, .search input, .card-thumb, .menu, .ask, .ask::backdrop, .more > div, .comment, .thread { transition: none; }
   .btn:active:not(:disabled) { scale: none; }
+}
+
+/* a program fades in once it's ready, so there's no flash of white */
+.screen iframe:not(.is-next) { animation: fade-in .2s ease-out; }
+.cover:not([hidden]) { animation: fade-in .15s ease-out; }
+
+/* only if a program takes a moment to start does the cover say so */
+.screen:has(> iframe.is-next) .cover::after {
+  content: "Loading...";
+  position: absolute;
+  bottom: 16px;
+  visibility: hidden;
+  color: var(--quiet);
+  font-size: 14px;
+  animation: fade-in .2s ease-out .5s both;
+}
+
+/* screens React draws ease in instead of popping */
+.discussion { animation: fade-in .2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen iframe:not(.is-next), .cover:not([hidden]), .discussion { animation: none; }
+  .screen:has(> iframe.is-next) .cover::after { animation-duration: 0s; }
 }
