@@ -349,6 +349,18 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 /* for screens that don't start with a box, like Docs */
 .under-tabs { padding-top: 12px; border-top: 1px solid var(--press); }
 
+.under-tabs > p { margin: 0 0 12px; }
+.under-tabs > p a { color: inherit; }
+.under-tabs > .cards + .btn { margin-top: 16px; }
+
+/* one person per line */
+.people { max-width: 760px; margin: 0 -8px; padding: 0; list-style: none; }
+.people .btn { grid-template-columns: minmax(0, 1fr); width: 100%; min-height: 48px; padding: 0 8px; }
+.people .btn > span { justify-content: start; width: 100%; gap: 10px; }
+.people .avatar { display: grid; flex: none; place-items: center; }
+.people .quiet { flex: none; }
+.people .quiet:last-child { margin-left: auto; }
+
 /* only icons when the words don't fit */
 .program-tabs { container: tabs / inline-size; }
 

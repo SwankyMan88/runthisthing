@@ -73,6 +73,21 @@ const programs = [
 ];
 const short = new Intl.NumberFormat("en", { notation: "compact" });
 const count = (icon, n, word) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
+const card = ([name, by, likes, forks, devs, img], state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
+  ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
+  <div class="card-info">
+    <a class="card-name" href="#program" title="${name}">${name}</a>
+    <a class="card-by" href="#creator">${by}</a>
+    <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
+  </div>
+</article>`;
+
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const ago = date => {
+  const s = (date - Date.now()) / 1000;
+  const [unit, size] = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]].find(([, n]) => -s >= n) ?? [];
+  return `<time datetime="${date.toISOString()}" title="${date.toLocaleString()}">${unit ? relative.format(Math.ceil(s / size), unit) : "just now"}</time>`;
+};
 
 // more fake programs, delete later
 const square = hue => art(24, 24, `<path fill="hsl(${hue} 60% 45%)" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="6" fill="#fff"/>`);
@@ -141,7 +156,7 @@ small.onchange = () => { side.close(); side.open = !small.matches && !side.datas
 
 // name, creator and the button row on every program screen
 const programTop = (selected, name) => {
-  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "#discussion", 24], ["Forks", "git-fork", "#forks", 18], ["Developers", "users", "#developers", 2]];
+  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "#discussion", 24], ["Forks", "git-fork", "forks.html", 18], ["Developers", "users", "developers.html", 5]];
   const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
   $("top").innerHTML = `
   <div class="program-top">

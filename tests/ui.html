@@ -79,15 +79,6 @@
     $("tabs").innerHTML = ["Run", "Code", "Docs", "Discussion", "Forks", "Developers"]
       .map((t, i) => `<button class="btn ${i ? "" : "is-selected"}"><span>${t}</span></button>`).join("");
 
-    const card = ([name, by, likes, forks, devs, img], state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
-      ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
-      <div class="card-info">
-        <a class="card-name" href="#program" title="${name}">${name}</a>
-        <a class="card-by" href="#creator">${by}</a>
-        <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
-      </div>
-    </article>`;
-
     $("cards").innerHTML = programs.map(p => card(p)).join("");
     $("card-states").innerHTML = states.map(s => `<div><p class="quiet">${s}</p>${card(programs[0], s)}</div>`).join("");
 
