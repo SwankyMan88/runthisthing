@@ -46,8 +46,8 @@ const header = user => `<header class="header">
   </form>
   <div>
     <a class="btn btn-icon phone" href="#search" aria-label="Search">${icon("search")}</a>
-    <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="#new"><span>${icon("plus")}New program</span></a>
-    ${user ? `<a class="btn btn-main btn-icon phone" href="#new" aria-label="New program">${icon("plus")}</a>
+    <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="program.html?new"><span>${icon("plus")}New program</span></a>
+    ${user ? `<a class="btn btn-main btn-icon phone" href="program.html?new" aria-label="New program">${icon("plus")}</a>
     <button class="btn btn-icon" aria-label="Notifications, ${user.unread} new">${icon("bell")}<span class="badge">${user.unread}</span></button>
     <button class="btn btn-icon" aria-label="Your profile"><span class="avatar">${user.name[0].toUpperCase()}</span></button>` :
     `<a class="btn" href="account.html"><span>Sign in</span></a>
@@ -128,7 +128,7 @@ const sidebar = (programs, page) => `<div>
   </nav>
   <hr>
   ${!programs ? `<p class="quiet">Sign up to save your programs.</p><a class="btn btn-main" href="account.html?up"><span>Sign up</span></a>` : `
-  <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="#new" aria-label="New program">${icon("plus")}</a></div>
+  <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="program.html?new" aria-label="New program">${icon("plus")}</a></div>
   ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
   <ul id="mine"></ul>
   <p class="quiet" id="none" hidden></p>
@@ -180,14 +180,16 @@ side.onclick = e => e.target === side && side.matches(":modal") && side.close();
 small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };
 
 // name, creator and the button row on every program screen
-const programTop = (selected, name) => {
-  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "discussion.html", 24], ["Forks", "git-fork", "forks.html", 18], ["Developers", "users", "developers.html", 5]];
+const programTop = (selected, name, real) => {
+  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "discussion.html", 24], ["Forks", "git-fork", "forks.html", 18], ["Developers", "users", "developers.html", 5]]
+    .filter(([tab]) => !real || real.tabs.includes(tab)).map(([tab, image, to, n]) => [tab, image, real?.to(tab) ?? to, n]);
+  const by = real?.by ?? "pixelfern";
   const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
   $("top").innerHTML = `
   <div class="program-top">
     <div class="program-name">
-      <h1 id="name">${name}</h1>
-      <p class="quiet">by <a href="profile.html?pixelfern">pixelfern</a></p>
+      <h1 id="name"></h1>
+      <p class="quiet">by <a href="${real ? "me" : "profile"}.html?${by}">${by}</a></p>
     </div>
     <div class="program-do">
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>
@@ -207,7 +209,9 @@ const programTop = (selected, name) => {
   <nav class="tabs program-tabs" aria-label="Program">
     ${tabs.map(([tab, image, to, n]) => `<a class="btn ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(image)}<span class="word">${tab}${n ? ` <span class="quiet">${n}</span>` : ""}</span></span></a>`).join("")}
   </nav>`;
-  $("like").onclick = e => {
+  $("name").textContent = name;
+  if (real) for (const b of document.querySelectorAll("#like, .program-do > a, #more-do a")) b.remove(); // TODO: thumbs-up and forks
+  else $("like").onclick = e => {
     const on = e.currentTarget.classList.toggle("is-selected");
     e.currentTarget.ariaPressed = on;
     $("likes").textContent = 342 + on;

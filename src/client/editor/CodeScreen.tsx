@@ -9,6 +9,7 @@ import "./editor.css";
 import { add, isFolder, isIn, move, movePath, nameOf, remove, type Files } from "./files.ts";
 import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
+import { readDraft, useSaving, type Saved } from "./saving.tsx";
 
 type Pane = "files" | "code" | "program";
 
@@ -25,9 +26,11 @@ function useShown(what: string) {
   return [shown, setShown] as const;
 }
 
-export function CodeScreen({ name, start }: { name: string; start: Files }) {
-  const [files, setFiles] = useState(start);
-  const [tabs, setTabs] = useState(() => start.has("index.html") ? ["index.html"] : []);
+export function CodeScreen({ name, start, saved }: { name: string; start: Files; saved?: Saved }) {
+  const [draft] = useState(() => saved && readDraft(saved.id));
+  const [files, setFiles] = useState<Files>(() => draft ? new Map(Object.entries(draft.files)) : start);
+  const saving = useSaving(files, saved, draft);
+  const [tabs, setTabs] = useState(() => files.has("index.html") ? ["index.html"] : []);
   const [active, setActive] = useState<string | undefined>(tabs[0]);
   const [shown, setShown] = useShown("program");
   const [filesShown, setFilesShown] = useShown("files");
@@ -117,8 +120,10 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
               </div>
             ))}
           </div>
+          {saving.button}
           <Toggle what="program" svg={icons.program} shown={phone ? pane === "program" : shown} onClick={toggleProgram} />
         </div>
+        {saving.note}
         {active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
           : <p className="quiet none">Pick a file to start editing.</p>}

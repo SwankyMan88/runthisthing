@@ -5,6 +5,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
 import { people } from "./routes/people.ts";
+import { programs } from "./routes/programs.ts";
 
 // previews on Cloudflare don't have these, so nothing can count on them until it's used
 const local = env.SITE?.startsWith("http://localhost:");
@@ -34,6 +35,7 @@ app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.headers.origin === env.SITE) return next();
   res.status(403).json({ error: "That has to come from the site." }); // stops other sites from using your account
 });
+app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests than the rest
 app.use(express.json());
 app.use("/api", people(env.DB, userId));
 
@@ -42,6 +44,7 @@ app.use((_req, res) => { res.status(404).type("text").send("Page not found."); }
 
 const onError: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) return next(error);
+  if (error.status === 413) return void res.status(413).json({ error: "That's too big." });
   if (error.status >= 400 && error.status < 500) return void res.status(error.status).json({ error: "That request doesn't look right." });
   console.error(error);
   res.status(500).json({ error: "Something broke on our end. Try again." });

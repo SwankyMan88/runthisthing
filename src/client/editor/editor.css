@@ -93,6 +93,12 @@
 .open-file button:last-child svg { width: 16px; height: 16px; }
 .open-file:is(:hover, .is-active) button:last-child, .open-file button:focus-visible { opacity: 1; }
 .open-file button:focus-visible { outline: 2px solid var(--select); outline-offset: -3px; }
+.save { flex: none; min-height: 32px; margin: 0 4px; padding: 0 10px; }
+.save-note { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--press); font-size: 14px; }
+.save-note a { color: inherit; }
+.save-note .link { margin-right: 8px; }
+.name-it { flex-wrap: wrap; }
+.name-it label { flex: 1 0 100%; margin-bottom: 8px; }
 .toggle { width: 32px; min-height: 32px; margin: 0 4px; }
 
 .editor { flex: 1; min-height: 0; }

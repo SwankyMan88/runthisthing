@@ -42,7 +42,7 @@ export function Editor(props: Props) {
     const state = states.get(path) ?? EditorState.create({
       doc: text,
       extensions: [
-        Prec.highest(keymap.of([{ key: "Mod-Enter", run }, { key: "Mod-s", run }])),
+        Prec.highest(keymap.of([{ key: "Mod-Enter", run }])),
         basicSetup,
         keymap.of([indentWithTab]),
         syntaxHighlighting(classHighlighter),

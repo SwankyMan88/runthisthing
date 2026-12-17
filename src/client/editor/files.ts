@@ -29,15 +29,34 @@ export const remove = (files: Files, path: string) =>
 export const move = (files: Files, from: string, to: string) =>
   keep(new Map([...files].map(([p, text]) => [movePath(p, from, to), text])), parentOf(from));
 
+const badPart = (p: string) => !p || p !== p.trim() || p === "." || p === ".." || /[\\:*?"<>|\x00-\x1f]/.test(p);
+
 /** Why a name can't be used, or undefined if it's fine. a/b.js makes the folder too */
 export function nameError(files: Files, folder: string, name: string, self?: string) {
   const parts = name.split("/");
   if (!name.trim()) return "Type a name.";
   if (name.length > 200) return "That name is too long.";
-  if (parts.some(p => !p || p !== p.trim() || p === "." || p === ".." || /[\\:*?"<>|\x00-\x1f]/.test(p))) return "That name won't work. Try letters, numbers, dots and dashes.";
+  if (parts.some(badPart)) return "That name won't work. Try letters, numbers, dots and dashes.";
   const all = [...files.keys()].filter(p => !self || !isIn(p, self)).map(p => p.toLowerCase());
   const path = (folder + name).toLowerCase();
   if (all.some(p => p === path || p.startsWith(path + "/"))) return `${name} already exists here.`;
   const inFile = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join("/")).find(p => all.includes((folder + p).toLowerCase()));
   if (inFile) return `${inFile} is a file, not a folder.`;
+}
+
+export const sameFiles = (a: Files, b: Files) => a === b || (a.size === b.size && [...a].every(([path, text]) => b.get(path) === text));
+
+/** Checks a whole program. The server uses this, since people can send it anything */
+export function filesError(files: [string, unknown][]) {
+  if (files.length > 500) return "That's too many files.";
+  const plain = (path: string) => path.replace(/\/$/, "").toLowerCase();
+  const names = new Set(files.map(([path]) => path.toLowerCase()));
+  if (names.size < files.length) return "Two files have the same name.";
+  for (const [path, text] of files) {
+    const parts = plain(path).split("/");
+    if (path.length > 500 || parts.some(badPart)) return `${path.slice(0, 50)} isn't a name that works.`;
+    if (typeof text !== "string" || text.includes("\0") || (isFolder(path) && text)) return `${path.slice(0, 50)} isn't a text file.`;
+    const inFile = parts.map((_, i) => parts.slice(0, i + 1).join("/")).find(p => names.has(p) && p !== path.toLowerCase());
+    if (inFile) return `${inFile} is a file, not a folder.`;
+  }
 }

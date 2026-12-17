@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Real programs: ?new, ?id, ?id&code and ?id&docs. Needs npm run dev and npm run server -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Real program test</title>
+  <link rel="stylesheet" href="../public/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" data-closed="yes"></dialog>
+  <main class="program">
+    <div id="top"></div>
+    <div id="screen"></div>
+  </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script type="module">
+    import { api } from "/src/client/account/account.ts";
+
+    const [id, tab = "run"] = location.search.slice(1).split("&");
+    const { data: me } = await api("/me");
+    show(me.name ? "fresh" : "out");
+    const address = (id, tab) => `program.html?${id}${tab === "Run" ? "" : "&" + tab.toLowerCase()}`;
+    const code = async (name, files, saved) => (await import("/src/client/editor/main.tsx")).openCodeScreen($("screen"), name, files, {
+      signedIn: !!me.name, signUp: "account.html", open: id => location.href = address(id, "Code"), ...saved,
+    });
+
+    if (id === "new") {
+      $("top").innerHTML = `<h1 style="margin-bottom: 12px">New program</h1>`;
+      await code("New program", { "index.html": `<!doctype html>\n<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hello!</h1>\n  <script src="script.js"><\/script>\n</body>\n</html>\n`, "style.css": "", "script.js": "" }, { updated: 0, canSave: true });
+    } else {
+      const { data: p, error } = await api("/programs/" + encodeURIComponent(id));
+      if (error) $("screen").textContent = error;
+      else {
+        const { listDocs, showDocs } = await import("/src/client/docs.ts");
+        document.title = p.name;
+        const tabs = ["Run", "Code", ...(listDocs(Object.keys(p.files)).length ? ["Docs"] : [])];
+        programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t) });
+        if (tab === "code") await code(p.name, p.files, { id, updated: p.updated, canSave: p.canSave });
+        else if (tab === "docs") {
+          $("screen").className = "under-tabs";
+          showDocs($("screen"), p.files);
+        } else {
+          const [{ createRunner }, { build }] = await Promise.all([import("/src/client/runner.ts"), import("/src/client/editor/build.ts")]);
+          $("screen").className = "run-area";
+          createRunner($("screen").appendChild(document.createElement("section"))).load(build(p.name, new Map(Object.entries(p.files))));
+        }
+      }
+    }
+  </script>
+</body>
+</html>
