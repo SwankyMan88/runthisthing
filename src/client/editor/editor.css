@@ -9,7 +9,6 @@
   border-radius: 12px;
 }
 
-.panes { display: none; }
 .icon-box { display: contents; }
 .icon-box svg { flex: none; }
 
@@ -151,14 +150,15 @@
 @media (max-width: 768px) {
   .code-screen { flex-direction: column; }
   .code-screen > :is(.files, .work, .runner) { flex: 1; width: 100%; min-height: 0; }
-  .panes { display: flex; gap: 4px; padding: 4px; border-bottom: 1px solid var(--press); }
-  .code-screen :is(.split, .toggle) { display: none; }
+  .split { display: none; }
+  .code-screen > .work { order: -1; }
   .code-screen:not([data-pane="files"]) .files { display: none; }
-  .code-screen:not([data-pane="code"]) .work { display: none; }
+  .code-screen:not([data-pane="code"]) .work { flex: none; }
+  .code-screen:not([data-pane="code"]) :is(.editor, .none) { display: none; }
   .code-screen:not([data-pane="program"]) .runner { display: none; }
   .editor .cm-editor { font-size: 16px; } /* smaller makes iPhones zoom in */
 }
 
 @media (max-width: 640px) {
-  .code-screen { height: max(420px, 100dvh - 220px); }
+  .code-screen { height: max(420px, 100dvh - 176px); }
 }

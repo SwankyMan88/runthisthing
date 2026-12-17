@@ -344,6 +344,18 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .program-top > div { min-width: 0; }
 .program-do, .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .tabs { gap: 4px; margin: 16px 0 12px; }
+.program-do > div { display: flex; gap: 8px; }
+
+/* for screens that don't start with a box, like Docs */
+.under-tabs { padding-top: 12px; border-top: 1px solid var(--press); }
+
+/* only icons when the words don't fit */
+.program-tabs { container: tabs / inline-size; }
+
+@container tabs (max-width: 720px) {
+  .program-tabs .word { display: none; }
+  .program-tabs .btn { flex: 1; padding: 0; }
+}
 
 .more { position: relative; }
 .more summary { list-style: none; }
@@ -441,8 +453,43 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 .runner:is(:fullscreen, .is-pane) .stage { container-type: size; flex: 1; min-height: 0; }
 
+/* docs */
+.more > div { max-height: 50dvh; overflow-y: auto; }
+.doc-tabs { flex-wrap: nowrap; margin-top: 0; }
+.doc-tabs > * { flex: none; }
+.more[hidden] { display: none; }
+.doc-tabs .btn { grid-template-columns: minmax(0, auto); max-width: 240px; }
+.doc-tabs .btn > span { max-width: 100%; }
+.doc-tabs svg { flex: none; }
+.doc-tabs .more > div { width: max-content; max-width: 360px; }
+.doc-tabs .more > div .btn { max-width: none; }
+.doc { max-width: 760px; line-height: 1.6; overflow-wrap: anywhere; }
+.doc > :first-child { margin-top: 0; }
+.doc :is(h2, h3, h4, h5, h6) { margin: 1.5em 0 .5em; line-height: 1.3; }
+.doc h2 { font-size: 24px; }
+.doc h3 { font-size: 20px; }
+.doc :is(h4, h5, h6) { font-size: 16px; }
+.doc a[href] { color: var(--select); }
+.doc code { padding: 2px 4px; border-radius: 4px; background: var(--card); font: .9em ui-monospace, Consolas, monospace; }
+.doc pre { overflow-x: auto; padding: 12px; border-radius: 4px; background: var(--card); line-height: 1.5; overflow-wrap: normal; }
+.doc pre code { padding: 0; background: none; }
+.doc blockquote { margin-inline: 0; padding-left: 12px; border-left: 3px solid var(--press); color: var(--quiet); }
+.doc table { display: block; overflow-x: auto; border-collapse: collapse; overflow-wrap: normal; }
+.doc :is(th, td) { padding: 6px 12px; border: 1px solid var(--press); }
+.doc hr { border: 0; border-top: 1px solid var(--press); }
+
 @media (max-width: 640px) {
   .program { padding: 12px 8px; }
-  .more.phone { display: block; }
-  .runner { --fill-h: max(300px, 100dvh - 262px); }
+  .program h1 { display: -webkit-box; overflow: hidden; font-size: 20px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .program-top { flex-wrap: nowrap; }
+  .program-name { display: block; }
+  .program-do { flex: none; gap: 4px; }
+  .program-do > .no-phone.no-phone { display: none; }
+  .program-do .more { display: block; }
+  .program-tabs { margin: 8px 0; }
+  .under-tabs { padding-top: 8px; }
+  .doc-tabs .more { margin-left: auto; }
+  .doc-tabs .more > div { box-sizing: border-box; max-width: calc(100vw - 16px); }
+  .doc-tabs > .is-known .cut { display: none; }
+  .runner { --fill-h: max(300px, 100dvh - 230px); }
 }

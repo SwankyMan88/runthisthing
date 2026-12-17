@@ -24,6 +24,14 @@ document.body.insertAdjacentHTML("afterbegin", `<svg style="display: none">
   <symbol id="flag" viewBox="0 0 24 24"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9"/><path d="M5 21v-7"/></symbol>
   <symbol id="terminal-2" viewBox="0 0 24 24"><path d="M8 9l3 3l-3 3"/><path d="M13 15l3 0"/><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12"/></symbol>
   <symbol id="chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6l6 -6"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/></symbol>
+  <symbol id="message-circle" viewBox="0 0 24 24"><path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/></symbol>
+  <symbol id="dots" viewBox="0 0 24 24"><path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></symbol>
+  <symbol id="heart-handshake" viewBox="0 0 24 24"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/><path d="M12 6l-3.293 3.293a1 1 0 0 0 0 1.414l.543 .543c.69 .69 1.81 .69 2.5 0l1 -1a3.182 3.182 0 0 1 4.5 0l2.25 2.25"/><path d="M12.5 15.5l2 2"/><path d="M15 13l2 2"/></symbol>
+  <symbol id="history" viewBox="0 0 24 24"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></symbol>
+  <symbol id="scale" viewBox="0 0 24 24"><path d="M7 20l10 0"/><path d="M6 6l6 -1l6 1"/><path d="M12 3l0 17"/><path d="M9 12l-3 -6l-3 6a3 3 0 0 0 6 0"/><path d="M21 12l-3 -6l-3 6a3 3 0 0 0 6 0"/></symbol>
+  <symbol id="file-text" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/></symbol>
 </svg>`);
 
 const $ = id => document.getElementById(id);
@@ -133,6 +141,8 @@ small.onchange = () => { side.close(); side.open = !small.matches && !side.datas
 
 // name, creator and the button row on every program screen
 const programTop = (selected, name) => {
+  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "#discussion", 24], ["Forks", "git-fork", "#forks", 18], ["Developers", "users", "#developers", 2]];
+  const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
   $("top").innerHTML = `
   <div class="program-top">
     <div class="program-name">
@@ -141,33 +151,31 @@ const programTop = (selected, name) => {
     </div>
     <div class="program-do">
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>
-      <a class="btn btn-second" href="#fork"><span><svg aria-hidden="true"><use href="#git-fork"/></svg>Fork 18</span></a>
-      <button class="btn" id="share"><span><svg aria-hidden="true"><use href="#share"/></svg><span id="share-text">Share</span></span></button>
-      <button class="btn btn-icon" aria-label="Report" title="Report"><svg aria-hidden="true"><use href="#flag"/></svg></button>
+      <a class="btn btn-second no-phone" href="#fork"><span>${icon("git-fork")}Fork 18</span></a>
+      <div class="no-phone">${share}<button class="btn btn-icon" aria-label="Report" title="Report">${icon("flag")}</button></div>
+      <details class="more phone" id="more-do">
+        <summary class="btn btn-icon" aria-label="More">${icon("dots")}</summary>
+        <div>
+          <a class="btn" href="#fork"><span>${icon("git-fork")}Fork 18</span></a>
+          ${share}
+          <button class="btn"><span>${icon("flag")}Report</span></button>
+        </div>
+      </details>
     </div>
   </div>
 
-  <nav class="tabs" aria-label="Program">
-    ${[["Run", "run.html"], ["Code", "code.html"], ["Docs", "#docs", "", 1], ["Discussion", "#discussion", 24], ["Forks", "#forks", 18, 1], ["Developers", "#developers", 2, 1]]
-      .map(([tab, to, n, hide]) => `<a class="btn ${hide ? "no-phone" : ""} ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}"><span>${tab}${n ? ` <span class="quiet">${n}</span>` : ""}</span></a>`).join("")}
-    <details class="more phone" id="more-tabs">
-      <summary class="btn"><span>More<svg aria-hidden="true"><use href="#chevron-down"/></svg></span></summary>
-      <div>
-        <a class="btn" href="#docs"><span>Docs</span></a>
-        <a class="btn" href="#forks"><span>Forks <span class="quiet">18</span></span></a>
-        <a class="btn" href="#developers"><span>Developers <span class="quiet">2</span></span></a>
-      </div>
-    </details>
+  <nav class="tabs program-tabs" aria-label="Program">
+    ${tabs.map(([tab, image, to, n]) => `<a class="btn ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(image)}<span class="word">${tab}${n ? ` <span class="quiet">${n}</span>` : ""}</span></span></a>`).join("")}
   </nav>`;
   $("like").onclick = e => {
     const on = e.currentTarget.classList.toggle("is-selected");
     e.currentTarget.ariaPressed = on;
     $("likes").textContent = 342 + on;
   };
-  $("share").onclick = async () => {
+  for (const b of document.querySelectorAll(".share")) b.onclick = async () => {
     await navigator.clipboard.writeText(location.href);
-    $("share-text").textContent = "Copied";
-    setTimeout(() => $("share-text").textContent = "Share", 2000);
+    b.querySelector("span span").textContent = "Copied";
+    setTimeout(() => b.querySelector("span span").textContent = "Share", 2000);
   };
-  addEventListener("click", e => { if (!$("more-tabs").contains(e.target)) $("more-tabs").open = false; });
+  addEventListener("click", e => { if (!$("more-do").contains(e.target)) $("more-do").open = false; });
 };

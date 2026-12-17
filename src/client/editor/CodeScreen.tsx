@@ -1,6 +1,6 @@
 // File tree, open files, editor and the running program
 import type { EditorView } from "@codemirror/view";
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import * as icons from "../icons.ts";
 import { createRunner } from "../runner.ts";
 import { build } from "./build.ts";
@@ -10,8 +10,13 @@ import { add, isFolder, isIn, move, movePath, nameOf, remove, type Files } from 
 import { FileTree } from "./FileTree.tsx";
 import { FileIcon, Icon } from "./Icon.tsx";
 
-const panes = { files: "Files", code: "Editor", program: "Program" };
-type Pane = keyof typeof panes;
+type Pane = "files" | "code" | "program";
+
+const small = matchMedia("(max-width: 768px)");
+const watchSmall = (change: () => void) => {
+  small.addEventListener("change", change);
+  return () => small.removeEventListener("change", change);
+};
 
 // remembers if you hid something
 function useShown(what: string) {
@@ -27,6 +32,7 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
   const [shown, setShown] = useShown("program");
   const [filesShown, setFilesShown] = useShown("files");
   const [pane, setPane] = useState<Pane>("code"); // phones only fit one at a time
+  const phone = useSyncExternalStore(watchSmall, () => small.matches);
   const [sizes, setSizes] = useState({ files: 210, program: 440 });
 
   const states = useRef<States>(new Map());
@@ -65,6 +71,12 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
     setActive(path);
     setPane("code");
   };
+  const toggleFiles = () => phone ? setPane(pane === "files" ? "code" : "files") : setFilesShown(!filesShown);
+  const toggleProgram = () => {
+    if (!phone) return setShown(!shown);
+    setShown(true);
+    setPane(pane === "program" ? "code" : "program");
+  };
   const keepTabs = (left: string[]) => {
     setTabs(left);
     if (active && !left.includes(active)) setActive(left[Math.min(tabs.indexOf(active), left.length - 1)]);
@@ -91,29 +103,21 @@ export function CodeScreen({ name, start }: { name: string; start: Files }) {
 
   return (
     <div className="code-screen" data-pane={pane} data-files={filesShown} style={{ "--files": sizes.files + "px", "--program": sizes.program + "px" }}>
-      <div className="panes">
-        {(Object.keys(panes) as Pane[]).map(p => (
-          <button key={p} className={"btn" + (p === pane ? " is-selected" : "")} aria-pressed={p === pane} onClick={() => { setPane(p); if (p === "program") setShown(true); }}>
-            <span>{panes[p]}</span>
-          </button>
-        ))}
-      </div>
-
       <FileTree files={files} active={active} onOpen={openFile} onAdd={onAdd} onMove={onMove} onDelete={onDelete} />
       <Split label="Resize files" size={sizes.files} onSize={files => setSizes(s => ({ ...s, files }))} />
 
       <div className="work">
         <div className="open-files">
-          <Toggle what="files" svg={icons.files} shown={filesShown} onClick={() => setFilesShown(!filesShown)} />
+          <Toggle what="files" svg={icons.files} shown={phone ? pane === "files" : filesShown} onClick={toggleFiles} />
           <div className="open-list">
             {tabs.map(path => (
               <div key={path} className={"open-file" + (path === active ? " is-active" : "")} title={path} onAuxClick={e => e.button === 1 && closeTab(path)}>
-                <button aria-current={path === active || undefined} onClick={() => setActive(path)}><FileIcon path={path} />{nameOf(path)}</button>
+                <button aria-current={path === active || undefined} onClick={() => openFile(path)}><FileIcon path={path} />{nameOf(path)}</button>
                 <button aria-label={"Close " + nameOf(path)} onClick={() => closeTab(path)}><Icon svg={icons.x} /></button>
               </div>
             ))}
           </div>
-          <Toggle what="program" svg={icons.program} shown={shown} onClick={() => setShown(!shown)} />
+          <Toggle what="program" svg={icons.program} shown={phone ? pane === "program" : shown} onClick={toggleProgram} />
         </div>
         {active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
