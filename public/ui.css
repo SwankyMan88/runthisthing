@@ -730,3 +730,32 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .profile-bio, .profile-stats { margin-top: 8px; }
   .post-card { width: min(180px, 100%); }
 }
+
+/* small, quick motion so things feel alive without getting in the way */
+.btn, .card, .search input {
+  transition: background-color .12s ease-out, border-color .12s ease-out, box-shadow .12s ease-out, scale .08s ease-out;
+}
+.btn:active:not(:disabled) { scale: .97; }
+.card-thumb { transition: filter .15s ease-out; }
+.card:hover .card-thumb { filter: brightness(1.05); }
+
+/* menus and questions fade in and rise a little */
+.menu, .ask, .more > div {
+  transition: opacity .14s ease-out, translate .14s ease-out;
+  @starting-style { opacity: 0; translate: 0 4px; }
+}
+.ask::backdrop {
+  transition: opacity .14s ease-out;
+  @starting-style { opacity: 0; }
+}
+
+/* new comments and opened threads fade in */
+.comment, .thread {
+  transition: opacity .2s ease-out, translate .2s ease-out;
+  @starting-style { opacity: 0; translate: 0 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .card, .search input, .card-thumb, .menu, .ask, .ask::backdrop, .more > div, .comment, .thread { transition: none; }
+  .btn:active:not(:disabled) { scale: none; }
+}
