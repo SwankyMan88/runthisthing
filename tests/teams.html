@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Your teams and team invites, for real. Needs npm run dev and npm run server -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teams test</title>
+  <link rel="stylesheet" href="../public/ui.css">
+</head>
+<body>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
+  <main class="program settings">
+    <div class="page-top"><h1>Teams</h1></div>
+    <section id="invites-box" hidden>
+      <div class="page-top"><h2>Invites</h2></div>
+      <ul class="person-list" id="invites"></ul>
+    </section>
+    <ul class="person-list" id="teams"></ul>
+    <form class="account" id="new">
+      <h2>New team</h2>
+      <label>Name <input name="name" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{1,29}" title="2 to 30 letters, numbers, - and _" maxlength="30" autocomplete="off" required></label>
+      <label>Bio <input name="bio" maxlength="200" autocomplete="off"></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-main can-load"><span>Make team</span></button>
+    </form>
+  </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script type="module">
+    import { api } from "/src/client/account/account.ts";
+
+    const { data: me } = await api("/me");
+    if (!me.name) location.replace(me.signedIn ? "me.html" : "account.html");
+    show(me);
+    const { data } = await api("/teams");
+    const letter = name => `<span class="avatar" aria-hidden="true">${esc(name[0].toUpperCase())}</span>`;
+    const link = name => `<a href="team.html?${encodeURIComponent(name)}">${esc(name)}</a>`;
+    const roles = { leader: "Leader", captain: "Captain" };
+
+    $("invites-box").hidden = !data.invites.length;
+    $("invites").innerHTML = data.invites.map(t => `<li>${letter(t.name)}<div>${link(t.name)}${t.bio ? `<p class="quiet">${esc(t.bio)}</p>` : ""}</div>
+      <button class="btn btn-main" data-join="${esc(t.name)}"><span>Join</span></button><button class="btn btn-second" data-no="${esc(t.name)}"><span>Decline</span></button></li>`).join("");
+    $("invites").onclick = async e => {
+      const b = e.target.closest(".btn");
+      if (!b) return;
+      const { error } = b.dataset.join
+        ? await api(`/teams/${encodeURIComponent(b.dataset.join)}/join`, {})
+        : await api(`/teams/${encodeURIComponent(b.dataset.no)}/invites/${encodeURIComponent(me.name)}`, {}, "DELETE");
+      if (error) return alert(error); // TODO: a nicer way to show this
+      if (b.dataset.join) location.href = `team.html?${encodeURIComponent(b.dataset.join)}`;
+      else location.reload();
+    };
+    $("teams").innerHTML = data.teams.length ? data.teams.map(t => `<li>${letter(t.name)}<div>${link(t.name)} ${roles[t.role] ? `<span class="badge">${roles[t.role]}</span>` : ""}
+      <span class="quiet">${t.members} ${t.members === 1 ? "member" : "members"}</span>${t.bio ? `<p class="quiet">${esc(t.bio)}</p>` : ""}</div></li>`).join("") : `<li class="quiet">No teams yet.</li>`;
+
+    $("new").onsubmit = async e => {
+      e.preventDefault();
+      const b = $("new").querySelector(".btn"), get = new FormData($("new"));
+      if (b.classList.contains("is-loading")) return;
+      b.classList.add("is-loading");
+      const { error } = await api("/teams", { name: get.get("name"), bio: get.get("bio") });
+      b.classList.remove("is-loading");
+      $("new").querySelector("[role=alert]").textContent = error;
+      if (!error) location.href = `team.html?${encodeURIComponent(get.get("name"))}`;
+    };
+  </script>
+</body>
+</html>

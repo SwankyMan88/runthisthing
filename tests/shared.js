@@ -62,7 +62,7 @@ const header = user => `<header class="header">
       <summary class="btn btn-icon" aria-label="You">${user.img ? `<img class="avatar" src="${user.img}" alt="">` : `<span class="avatar">${user.name[0].toUpperCase()}</span>`}</summary>
       <div>
         <a class="btn" href="${user.real ? "me" : "profile"}.html"><span>${icon("user")}<span class="cut">${esc(user.name)}</span></span></a>
-        <a class="btn" href="#"><span>${icon("users-group")}Teams</span></a>
+        <a class="btn" href="teams.html"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="settings.html"><span>${icon("settings")}Settings</span></a>
         ${user.moderator ? `<a class="btn" href="reports.html"><span>${icon("shield")}Reports</span></a>` : ""}
         <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>
@@ -226,6 +226,7 @@ const note = n => {
     follow: [`${who} followed you`, `me.html?${encodeURIComponent(n.name)}`],
     fork: [`${who} forked ${on}`, `program.html?${n.program}`],
     invite: [`${who} invited you to ${on}`, "news.html"],
+    team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `team.html?${encodeURIComponent(n.team ?? "")}`],
     comment: [`${who} commented on ${n.program ? on : "your post"}`],
     reply: [`${who} replied on ${on}`],
   }[n.kind];
@@ -233,7 +234,6 @@ const note = n => {
   return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
 };
 
-// TODO: a Teams page
 const menus = ["you", "notes"];
 addEventListener("click", e => menus.forEach(m => { if ($(m) && !$(m).contains(e.target)) $(m).open = false; }));
 addEventListener("keydown", e => menus.forEach(m => { if (e.key === "Escape" && $(m)?.open) { $(m).open = false; $(m).firstElementChild.focus(); } }));

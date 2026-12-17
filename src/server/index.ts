@@ -10,6 +10,7 @@ import { posts } from "./routes/posts.ts";
 import { programs } from "./routes/programs.ts";
 import { reports } from "./routes/reports.ts";
 import { notifications } from "./routes/notifications.ts";
+import { teams } from "./routes/teams.ts";
 
 // previews on Cloudflare don't have these, so nothing can count on them until it's used
 const local = env.SITE?.startsWith("http://localhost:");
@@ -43,7 +44,7 @@ app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests tha
 app.use(express.json());
 app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
-app.use("/api", people(env.DB, userId), reports(env.DB, userId), notifications(env.DB, userId));
+app.use("/api", people(env.DB, userId), reports(env.DB, userId), notifications(env.DB, userId), teams(env.DB, userId));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 app.use((_req, res) => { res.status(404).type("text").send("Page not found."); }); // TODO: a real page

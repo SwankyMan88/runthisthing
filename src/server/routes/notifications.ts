@@ -3,7 +3,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 
-// ?1 is you. Leaves out yourself, people you blocked, and muted posts and threads
+// D1 allows 5 parts in a UNION at most. ?1 is you. Leaves out yourself, people you blocked, and muted posts and threads
 export const notes = `
   SELECT * FROM (
     SELECT 'follow' AS kind, f.created AS at, f.person AS who, NULL AS program, NULL AS post, NULL AS comment FROM follows f WHERE f.follows = ?1
@@ -12,13 +12,13 @@ export const notes = `
     UNION ALL
     SELECT 'invite', i.created, p.owner, p.id, NULL, NULL FROM invites i JOIN programs p ON p.id = i.program WHERE i.person = ?1
     UNION ALL
-    SELECT 'comment', c.created, c.author, c.program, c.post, c.id FROM comments c
-      WHERE c.parent IS NULL AND c.deleted = 0
-        AND (c.program IN (SELECT program FROM developers WHERE person = ?1) OR c.post IN (SELECT id FROM posts WHERE author = ?1))
+    SELECT 'team', i.created, (SELECT person FROM team_members WHERE team = i.team AND role = 'leader'), NULL, NULL, i.team FROM team_invites i WHERE i.person = ?1
     UNION ALL
-    SELECT 'reply', c.created, c.author, c.program, c.post, c.id FROM comments c JOIN comments t ON t.id = c.parent
-      WHERE c.deleted = 0 AND (t.author = ?1 OR EXISTS (SELECT 1 FROM comments o WHERE o.parent = t.id AND o.author = ?1 AND o.created < c.created))
-        AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = t.id)
+    SELECT iif(t.id IS NULL, 'comment', 'reply'), c.created, c.author, c.program, c.post, c.id FROM comments c LEFT JOIN comments t ON t.id = c.parent
+      WHERE c.deleted = 0 AND iif(t.id IS NULL,
+        c.program IN (SELECT program FROM developers WHERE person = ?1) OR c.post IN (SELECT id FROM posts WHERE author = ?1),
+        (t.author = ?1 OR EXISTS (SELECT 1 FROM comments o WHERE o.parent = t.id AND o.author = ?1 AND o.created < c.created))
+          AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = t.id))
   ) WHERE who <> ?1
     AND who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
     AND coalesce(post, 0) NOT IN (SELECT post FROM muted_posts WHERE person = ?1)`;
@@ -33,10 +33,10 @@ export function notifications(db: D1Database, userId: (req: Request) => Promise<
     const me = await userId(req);
     if (!me) return void res.status(401).json({ error: "Sign in to see notifications." });
     const { results } = await db.prepare(`
-      SELECT n.kind, n.at, n.program, n.post, n.comment, o.name, p.name AS programName,
+      SELECT n.kind, n.at, n.program, n.post, n.comment, o.name, p.name AS programName, t.name AS team,
         substr(c.text, 1, 140) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
       FROM (${notes}) n JOIN people o ON o.id = n.who
-        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment
+        LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind <> 'team' LEFT JOIN teams t ON t.id = n.comment AND n.kind = 'team'
       ORDER BY n.at DESC LIMIT 50`).bind(me).all();
     res.json(results);
   });

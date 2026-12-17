@@ -12,12 +12,14 @@ import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
 import { reports } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
+import { teams } from "../src/server/routes/teams.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
 
 // just enough of D1 to run the real queries
+// D1 is stricter than node:sqlite in places, so this checks those too
 function fakeD1(db: DatabaseSync) {
-  const prepare = (sql: string, values: any[] = []): any => ({
+  const prepare = (sql: string, values: any[] = []): any => (assert.ok((sql.match(/\bUNION\b/g) ?? []).length < 5, "D1 allows 5 parts in a UNION"), {
     bind: (...v: any[]) => prepare(sql, v),
     first: async () => db.prepare(sql).get(...values) ?? null,
     all: async () => ({ results: db.prepare(sql).all(...values) }),
@@ -36,7 +38,7 @@ async function start() {
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), reports(fakeD1(db), who), notifications(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), reports(fakeD1(db), who), notifications(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -559,5 +561,44 @@ test("search", async () => {
   assert.deepEqual([await programs("ROCK"), await programs("100%"), await programs("_"), (await programs("  ")).length], [["rocket", "Rock Dodge"], ["100% fun"], [], 5]);
   const people = async (q: string) => (await call("GET", `/people?q=${encodeURIComponent(q)}`)).data.map((p: any) => p.name);
   assert.deepEqual([await people("o"), await people("MOSSY"), await people(""), await people("%")], [["mossy", "orbitkid", "newperson"], ["mossy"], [], []]);
+  close();
+});
+
+test("teams", async () => {
+  const { call, close } = await start();
+  const team = async (who = "a") => (await call("GET", "/teams/Rockets", who)).data;
+  const status = async (method: string, path: string, who: string, body = {}) => (await call(method, path, who, body)).status;
+  assert.deepEqual([await status("POST", "/teams", "", { name: "Rockets" }), await status("POST", "/teams", "nameless", { name: "Rockets" }), await status("POST", "/teams", "a", { name: "mossy" }), await status("POST", "/teams", "a", { name: "x" })], [401, 403, 409, 400]);
+  assert.deepEqual([await status("POST", "/teams", "a", { name: "Rockets", bio: "we fly" }), await status("POST", "/teams", "b", { name: "rockets" })], [201, 409]);
+
+  // invites: only captains and up, and you join from your own invite
+  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "b", { name: "mossy" }), await status("POST", "/teams/Rockets/join", "b")], [403, 403]);
+  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), await status("POST", "/teams/Rockets/invites", "a", { name: "newperson" })], [201, 201]);
+  assert.deepEqual([(await team()).invites.sort(), (await team("b")).invited, (await team("b")).invites], [["mossy", "newperson"], true, []]);
+  assert.deepEqual((await call("GET", "/notifications", "b")).data.map((n: any) => [n.kind, n.name, n.team]), [["team", "orbitkid", "Rockets"]]);
+  assert.deepEqual([await status("POST", "/teams/Rockets/join", "b"), await status("DELETE", "/teams/Rockets/invites/newperson", "c")], [200, 200]);
+  assert.deepEqual([(await team()).members.map((m: any) => m.name + " " + m.role), (await team()).invites], [["orbitkid leader", "mossy member"], []]);
+  assert.deepEqual((await call("GET", "/teams", "b")).data.teams.map((t: any) => [t.name, t.role, t.members]), [["Rockets", "member", 2]]);
+
+  // captains
+  assert.deepEqual([await status("PUT", "/teams/Rockets/members/mossy", "b", { role: "captain" }), await status("PUT", "/teams/Rockets/members/orbitkid", "a", { role: "member" })], [403, 404]);
+  assert.equal(await status("PUT", "/teams/Rockets/members/mossy", "a", { role: "captain" }), 200);
+  assert.deepEqual([await status("POST", "/teams/Rockets/invites", "b", { name: "newperson" }), await status("POST", "/teams/Rockets/join", "c")], [201, 200]);
+  assert.deepEqual([await status("DELETE", "/teams/Rockets/members/orbitkid", "b"), await status("DELETE", "/teams/Rockets/members/newperson", "b")], [403, 200]);
+
+  // programs: the owner adds them, the owner or the leader takes them off, and leaving takes yours off
+  const mine = (await call("POST", "/", "b", { name: "Rocket game", files })).data.id;
+  const theirs = (await call("POST", "/", "a", { name: "Map", files })).data.id;
+  assert.deepEqual([await status("PUT", `/teams/Rockets/programs/${theirs}`, "b"), await status("PUT", `/teams/Rockets/programs/${mine}`, "c"), await status("PUT", `/teams/Rockets/programs/${mine}`, "b"), await status("PUT", `/teams/Rockets/programs/${theirs}`, "a")], [403, 403, 200, 200]);
+  assert.deepEqual((await team("")).programs.map((p: any) => p.name).sort(), ["Map", "Rocket game"]);
+  assert.deepEqual([await status("DELETE", `/teams/Rockets/programs/${theirs}`, "b"), await status("DELETE", `/teams/Rockets/programs/${theirs}`, "a")], [403, 200]);
+  assert.deepEqual([await status("DELETE", "/teams/Rockets/members/orbitkid", "a"), await status("DELETE", "/teams/Rockets/members/mossy", "b")], [403, 200]);
+  assert.deepEqual([(await team()).programs, (await team()).members.length], [[], 1]);
+
+  // blocked people can't be invited, and deleting the team is the leader's
+  await call("PUT", "/people/mossy/block", "a", {});
+  assert.equal(await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), 403);
+  assert.deepEqual([await status("PATCH", "/teams/Rockets", "a", { bio: "new" }), (await team()).bio], [200, "new"]);
+  assert.deepEqual([await status("DELETE", "/teams/Rockets", "b"), await status("DELETE", "/teams/Rockets", "a"), (await call("GET", "/teams/Rockets", "a")).status], [403, 200, 404]);
   close();
 });
