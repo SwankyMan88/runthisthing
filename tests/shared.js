@@ -73,11 +73,13 @@ const programs = [
 ];
 const short = new Intl.NumberFormat("en", { notation: "compact" });
 const count = (icon, n, word) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
-const card = ([name, by, likes, forks, devs, img], state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+// id is only there for real programs
+const card = ([name, by, likes, forks, devs, img, id], state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
   <div class="card-info">
-    <a class="card-name" href="run.html" title="${name}">${name}</a>
-    <a class="card-by" href="profile.html?${by}">${by}</a>
+    <a class="card-name" href="${id ? "program.html?" + id : "run.html"}" title="${esc(name)}">${esc(name)}</a>
+    <a class="card-by" href="${id ? "me" : "profile"}.html?${by}">${by}</a>
     <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
   </div>
 </article>`;
@@ -182,9 +184,10 @@ small.onchange = () => { side.close(); side.open = !small.matches && !side.datas
 // name, creator and the button row on every program screen
 const programTop = (selected, name, real) => {
   const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "discussion.html", 24], ["Forks", "git-fork", "forks.html", 18], ["Developers", "users", "developers.html", 5]]
-    .filter(([tab]) => !real || real.tabs.includes(tab)).map(([tab, image, to, n]) => [tab, image, real?.to(tab) ?? to, n]);
+    .filter(([tab]) => !real || real.tabs.includes(tab)).map(([tab, image, to, n]) => [tab, image, real?.to(tab) ?? to, real ? real.counts[tab] : n]);
   const by = real?.by ?? "pixelfern";
   const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
+  const forkCount = real ? real.counts.Forks || "" : 18;
   $("top").innerHTML = `
   <div class="program-top">
     <div class="program-name">
@@ -193,14 +196,14 @@ const programTop = (selected, name, real) => {
     </div>
     <div class="program-do">
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>
-      <a class="btn btn-second no-phone" href="#fork"><span>${icon("git-fork")}Fork 18</span></a>
-      <div class="no-phone">${share}<button class="btn btn-icon" aria-label="Report" title="Report">${icon("flag")}</button></div>
-      <details class="more phone" id="more-do">
+      <button class="btn btn-second no-phone fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
+      <div class="no-phone">${share}${real?.isOwner ? "" : `<button class="btn btn-icon" aria-label="Report" title="Report">${icon("flag")}</button>`}</div>
+      <details class="more ${real?.isOwner ? "" : "phone"}" id="more-do">
         <summary class="btn btn-icon" aria-label="More">${icon("dots")}</summary>
         <div>
-          <a class="btn" href="#fork"><span>${icon("git-fork")}Fork 18</span></a>
-          ${share}
-          <button class="btn"><span>${icon("flag")}Report</span></button>
+          <button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
+          ${share.replace("share", "when-small share")}
+          ${real?.isOwner ? `<button class="btn" id="rename"><span>Rename</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : `<button class="btn"><span>${icon("flag")}Report</span></button>`}
         </div>
       </details>
     </div>
@@ -210,7 +213,7 @@ const programTop = (selected, name, real) => {
     ${tabs.map(([tab, image, to, n]) => `<a class="btn ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(image)}<span class="word">${tab}${n ? ` <span class="quiet">${n}</span>` : ""}</span></span></a>`).join("")}
   </nav>`;
   $("name").textContent = name;
-  if (real) for (const b of document.querySelectorAll("#like, .program-do > a, #more-do a")) b.remove(); // TODO: thumbs-up and forks
+  if (real) $("like").remove(); // TODO: thumbs-up
   else $("like").onclick = e => {
     const on = e.currentTarget.classList.toggle("is-selected");
     e.currentTarget.ariaPressed = on;

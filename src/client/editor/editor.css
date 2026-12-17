@@ -97,8 +97,6 @@
 .save-note { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--press); font-size: 14px; }
 .save-note a { color: inherit; }
 .save-note .link { margin-right: 8px; }
-.name-it { flex-wrap: wrap; }
-.name-it label { flex: 1 0 100%; margin-bottom: 8px; }
 .toggle { width: 32px; min-height: 32px; margin: 0 4px; }
 
 .editor { flex: 1; min-height: 0; }

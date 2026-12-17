@@ -15,6 +15,7 @@ function fakeD1(db: DatabaseSync) {
     bind: (...v: any[]) => prepare(sql, v),
     first: async () => db.prepare(sql).get(...values) ?? null,
     all: async () => ({ results: db.prepare(sql).all(...values) }),
+    run: async () => prepare(sql, values).now(),
     now: () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
   });
   return { prepare, batch: async (all: any[]) => {
@@ -69,6 +70,37 @@ test("make, open and save a program", async () => {
   assert.deepEqual(two.map(r => r.status).sort(), [200, 409]);
   assert.equal((await open()).data.files.a, two[0]!.status === 200 ? "1" : "2");
   assert.ok(Number(db.prepare("SELECT updated FROM developers").get()!.updated) > made.updated);
+  close();
+});
+
+test("fork, rename and delete", async () => {
+  const { call, close } = await start();
+  const { id } = (await call("POST", "/", "a", { name: "Space Dodge", files })).data;
+  assert.equal((await call("POST", `/${id}/fork`, "", {})).status, 401);
+  assert.equal((await call("POST", "/nope/fork", "b", {})).status, 404);
+
+  const copy = (await call("POST", `/${id}/fork`, "b", {})).data.id;
+  const opened = (await call("GET", "/" + copy, "b")).data;
+  assert.deepEqual([opened.name, opened.by, opened.fromId, opened.fromBy, opened.canSave, opened.isOwner, opened.files], ["Space Dodge", "mossy", id, "orbitkid", true, true, files]);
+  assert.equal("owner" in opened, false);
+  const changed = (await call("POST", `/${id}/fork`, "b", { files: { "index.html": "mine" } })).data.id;
+  assert.deepEqual((await call("GET", "/" + changed)).data.files, { "index.html": "mine" });
+  assert.equal((await call("POST", `/${id}/fork`, "b", { files: { "..": "" } })).status, 400);
+  assert.deepEqual((await call("GET", "/" + id)).data.files, files);
+  assert.equal((await call("GET", "/" + id)).data.forks, 2);
+  assert.equal((await call("GET", `/${id}/forks`)).data.length, 2);
+
+  for (const who of ["", "b"]) {
+    assert.equal((await call("PATCH", "/" + id, who, { name: "x" })).status, 403);
+    assert.equal((await call("DELETE", "/" + id, who)).status, 403);
+  }
+  assert.equal((await call("PATCH", "/" + id, "a", { name: " " })).status, 400);
+  assert.equal((await call("PATCH", "/" + id, "a", { name: "New name" })).status, 200);
+  assert.equal((await call("GET", "/" + copy)).data.fromName, "New name");
+  assert.equal((await call("DELETE", "/" + id, "a")).status, 200);
+  assert.equal((await call("GET", "/" + id)).status, 404);
+  const left = (await call("GET", "/" + copy)).data;
+  assert.deepEqual([left.isFork, left.fromId, left.files], [1, null, files]);
   close();
 });
 

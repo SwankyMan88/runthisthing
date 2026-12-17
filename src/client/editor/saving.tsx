@@ -1,6 +1,7 @@
 // The Save button. Anything you haven't saved stays in your browser, even if you close the tab
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../account/account.ts";
+import { askName, fork } from "../program/manage.ts";
 import { sameFiles, type Files } from "./files.ts";
 
 export type Saved = {
@@ -29,8 +30,8 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
   const [error, setError] = useState("");
   const [newer, setNewer] = useState(draft && start && draft.base !== start.updated ? start.updated : 0); // it got saved somewhere else since you started
   const [restored, setRestored] = useState(!!draft);
-  const [naming, setNaming] = useState(false);
   const key = keyFor(start?.id);
+  const theirs = !!start?.id && !start.canSave; // saving makes a fork
   const changed = !!saved && !sameFiles(files, saved);
 
   const now = useRef({ files, base, changed, lost: false, over: false }); // over means this page is going away, so stop keeping things
@@ -51,16 +52,18 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     return () => clearTimeout(timer);
   }, [files, saved, base]);
 
-  const save = async (name?: string, over = base) => {
+  const save = async (over = base) => {
     if (!start || busy) return;
     if (!start.signedIn) return setError("no account");
-    if (!start.canSave) return setError("You can't save to someone else's program.");
-    if (!start.id && !name) return setNaming(true);
     if (start.id && !changed) return;
+    const name = start.id ? "" : await askName("Name your program");
+    if (!start.id && !name) return;
     setBusy(true);
     setError("");
     const body = { files: Object.fromEntries(files) };
-    const { data, error } = start.id ? await api(`/programs/${start.id}/files`, { ...body, base: over }, "PUT") : await api("/programs", { ...body, name });
+    const { data, error } = !start.id ? await api("/programs", { ...body, name })
+      : theirs ? await fork(start.id, body.files)
+      : await api(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
     setBusy(false);
     if (error) {
       if (data.updated) setNewer(data.updated);
@@ -69,7 +72,7 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     }
     setNewer(0);
     setRestored(false);
-    if (!start.id) {
+    if (!start.id || theirs) {
       now.current.over = true;
       keep();
       return start.open(data.id);
@@ -85,7 +88,7 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "s") return;
       e.preventDefault();
-      void latest.current();
+      if (!document.querySelector("dialog.ask")) void latest.current();
     };
     const onLeave = (e: BeforeUnloadEvent) => { keep(); if (now.current.lost) e.preventDefault(); };
     addEventListener("keydown", onKey);
@@ -101,32 +104,19 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     keep();
     location.reload();
   };
-  const sendName = (e: FormEvent<HTMLFormElement>) => {
-    if ((e.nativeEvent as SubmitEvent).submitter?.dataset.send) void save(String(new FormData(e.currentTarget).get("name")).trim());
-  };
-
   return {
-    button: (start.canSave || !start.id) && (
-      <button className={"btn btn-main can-load save" + (busy ? " is-loading" : "")} disabled={!!start.id && !changed} title="Save (Ctrl+S)" onClick={() => save()}>
-        <span>{start.id && !changed ? "Saved" : "Save"}</span>
+    button: (
+      <button className={"btn btn-main can-load save" + (busy ? " is-loading" : "")} disabled={!!start.id && !changed} title={theirs ? "Save your changes as a fork (Ctrl+S)" : "Save (Ctrl+S)"} onClick={() => save()}>
+        <span>{theirs ? "Fork" : start.id && !changed ? "Saved" : "Save"}</span>
       </button>
     ),
     note: <>
       {newer ? (
-        <p className="save-note" role="alert">A newer version was saved after you opened this. <button className="link" onClick={throwAway}>Open the newer one</button> <button className="link" onClick={() => save(undefined, newer)}>Save mine over it</button></p>
+        <p className="save-note" role="alert">A newer version was saved after you opened this. <button className="link" onClick={throwAway}>Open the newer one</button> <button className="link" onClick={() => save(newer)}>Save mine over it</button></p>
       ) : error ? (
         <p className="save-note" role="alert">{error === "no account" ? <><a href={start.signUp}>Sign in</a> to save. Your code will still be here.</> : error}</p>
       ) : restored && changed && (
         <p className="save-note">{start.id ? "These are changes you haven't saved." : "This is what you were working on."} <button className="link" onClick={throwAway}>{start.id ? "Go back to the saved version" : "Start over"}</button></p>
-      )}
-      {naming && (
-        <dialog className="ask" ref={d => { if (d && !d.open) d.showModal(); }} aria-label="Name your program" onClose={() => setNaming(false)}>
-          <form method="dialog" className="name-it" onSubmit={sendName}>
-            <label>Name your program <input name="name" required maxLength={100} pattern=".*\S.*" title="Type a name" autoComplete="off" /></label>
-            <button className="btn btn-second" formNoValidate type="button" onClick={() => setNaming(false)}><span>Cancel</span></button>
-            <button className="btn btn-main" data-send="yes"><span>Save</span></button>
-          </form>
-        </dialog>
       )}
     </>,
   };

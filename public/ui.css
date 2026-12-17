@@ -359,11 +359,17 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .tabs { gap: 4px; margin: 16px 0 12px; }
 .program-do > div { display: flex; gap: 8px; }
 
+/* already next to the menu when there's room */
+@media (min-width: 641px) and (min-height: 480px) {
+  .more .when-small { display: none; }
+}
+
 /* for screens that don't start with a box, like Docs */
 .under-tabs { padding-top: 12px; border-top: 1px solid var(--press); }
 
 .under-tabs > p { margin: 0 0 12px; }
 .under-tabs > p a { color: inherit; }
+.under-tabs > .tabs:first-child { margin-top: 0; }
 .under-tabs > .cards + .btn { margin-top: 16px; }
 
 /* one person per line */
@@ -516,6 +522,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .ask input { accent-color: var(--main); }
 .ask form:has(fieldset) { flex-wrap: wrap; }
 .ask form:has(fieldset) > :not(.btn) { flex: 1 0 100%; box-sizing: border-box; }
+.ask form:has(.ask-name) { flex-wrap: wrap; }
+.ask-name { flex: 1 0 100%; margin-bottom: 8px; }
 .ask textarea { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }
 
 /* only icons when the words don't fit */

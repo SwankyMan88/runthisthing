@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Real programs: ?new, ?id, ?id&code and ?id&docs. Needs npm run dev and npm run server -->
+<!-- Real programs: ?new, ?id, ?id&code, ?id&docs and ?id&forks. Needs npm run dev and npm run server -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -21,6 +21,8 @@
   <script type="module">
     import { api } from "/src/client/account/account.ts";
 
+    import { fork, remove, rename } from "/src/client/program/manage.ts";
+
     const [id, tab = "run"] = location.search.slice(1).split("&");
     const { data: me } = await api("/me");
     show(me.name ? "fresh" : "out");
@@ -38,12 +40,40 @@
       else {
         const { listDocs, showDocs } = await import("/src/client/docs.ts");
         document.title = p.name;
-        const tabs = ["Run", "Code", ...(listDocs(Object.keys(p.files)).length ? ["Docs"] : [])];
-        programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t) });
+        const tabs = ["Run", "Code", ...(listDocs(Object.keys(p.files)).length ? ["Docs"] : []), "Forks"];
+        programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t), counts: { Forks: p.forks }, isOwner: p.isOwner });
+        const tell = error => error && alert(error); // TODO: a nicer message
+        const forkIt = async () => {
+          const changed = !p.canSave && document.querySelector(".save:enabled");
+          if (changed) return changed.click(); // takes your changes along
+          if (!me.name) return location.href = "account.html";
+          const { data, error } = await fork(id);
+          if (!tell(error)) location.href = address(data.id, "Code");
+        };
+        for (const b of document.querySelectorAll(".fork")) b.onclick = forkIt;
+        if (p.isOwner) {
+          $("rename").onclick = async () => {
+            const done = await rename(id, p.name);
+            if (done && !tell(done.error)) location.reload();
+          };
+          $("delete").onclick = async () => {
+            const done = await remove(id, p.name);
+            if (done && !tell(done.error)) location.href = "me.html";
+          };
+        }
+
         if (tab === "code") await code(p.name, p.files, { id, updated: p.updated, canSave: p.canSave });
         else if (tab === "docs") {
           $("screen").className = "under-tabs";
           showDocs($("screen"), p.files);
+        } else if (tab === "forks") {
+          const { data: forks } = await api(`/programs/${id}/forks`);
+          $("screen").className = "under-tabs";
+          $("screen").innerHTML = `
+            ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by <a href="me.html?${p.fromBy}">${p.fromBy}</a></p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
+            ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="quiet">No forks yet. Fork it to make your own version.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
+          if (forks.length) cardGrid($("sort"), $("forks"), forks.map(f => [f.name, f.by, f.likes, f.forks, f.developers, "", f.id]), { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12);
+          else $("first-fork").onclick = forkIt;
         } else {
           const [{ createRunner }, { build }] = await Promise.all([import("/src/client/runner.ts"), import("/src/client/editor/build.ts")]);
           $("screen").className = "run-area";
