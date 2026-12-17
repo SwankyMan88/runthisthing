@@ -206,7 +206,7 @@ svg:has(> use), .icon-tabler {
 
 .card-counts { display: flex; justify-content: center; gap: 10px; margin: 6px -8px 0; font-size: 13px; color: var(--quiet); }
 .card-counts span { display: flex; align-items: center; gap: 3px; }
-.card-counts svg:has(> use) { width: 16px; height: 16px; }
+.card-counts svg { width: 16px; height: 16px; }
 
 .btn-icon { position: relative; width: 36px; padding: 0; }
 .side-close { display: none; }
@@ -232,6 +232,8 @@ svg:has(> use), .icon-tabler {
   background: var(--press);
   font-weight: 600;
 }
+span.avatar { display: grid; place-items: center; }
+img.avatar { object-fit: cover; }
 
 .header {
   display: grid;
@@ -240,6 +242,12 @@ svg:has(> use), .icon-tabler {
   gap: 16px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--press);
+}
+
+/* stays at the top, unless the screen is too short to spare the room, like a phone on its side */
+@media (min-height: 480px) {
+  #header { position: sticky; top: 0; z-index: 10; background: var(--bg); }
+  html { scroll-padding-top: 64px; }
 }
 
 .header > div { display: flex; align-items: center; gap: 8px; }
@@ -366,6 +374,44 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .people .quiet { flex: none; }
 .people .quiet:last-child { margin-left: auto; }
 
+/* profile */
+.profile-top { position: relative; isolation: isolate; overflow: hidden; margin-bottom: 16px; padding: 20px; border-radius: 12px; background: var(--card); }
+.profile-top.has-banner { color-scheme: dark; --quiet: #f0f0f0; background: #1c1c1c; color: var(--text); }
+.profile-banner { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.has-banner::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .6); } /* so the words show on any banner */
+.profile-who { display: flex; align-items: center; gap: 16px; }
+.profile-who .avatar { flex: none; width: 96px; height: 96px; font-size: 40px; }
+.profile-name { flex: 1; min-width: 0; }
+.profile-name .quiet { font-size: 14px; }
+.profile-do { display: flex; align-self: start; gap: 4px; }
+.profile-bio { max-width: 760px; margin: 12px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.profile-stats { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 12px 0 0; font-size: 14px; }
+.profile-stats + .profile-stats { margin-top: 4px; }
+.profile-stats a { color: inherit; text-decoration: none; }
+.profile-stats a:is(:hover, [aria-current]) { text-decoration: underline; }
+.page-top h2 { margin: 0; font-size: 20px; }
+
+.person-list { margin: 0; padding: 0; list-style: none; }
+.person-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.person-list li + li { border-top: 1px solid var(--press); }
+.person-list li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.person-list a { color: inherit; font-size: 16px; font-weight: 600; text-decoration: none; }
+.person-list a:hover { text-decoration: underline; }
+.person-list p { margin: 0; }
+.person-list .avatar { flex: none; width: 44px; height: 44px; }
+.person-list .btn { flex: none; }
+
+.ask.edit-profile { box-sizing: border-box; width: min(480px, calc(100vw - 16px)); max-width: none; }
+.edit-profile fieldset { max-width: 100%; }
+.image-picks { outline: none; display: flex; gap: 8px; overflow-x: auto; padding: 4px; }
+.ask .image-picks label { position: relative; flex: none; width: 56px; height: 56px; cursor: pointer; }
+.image-picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.image-picks :is(img, span) { box-sizing: border-box; display: grid; width: 56px; height: 56px; border-radius: 4px; object-fit: cover; place-items: center; background: var(--card); font-size: 13px; }
+.image-picks input:checked + * { outline: 2px solid var(--select); outline-offset: 2px; }
+.image-picks input:focus-visible + * { outline: 3px solid var(--select); outline-offset: 2px; }
+.ask input[name="name"] { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 /* menus, questions and icons made by React */
 .icon-box { display: contents; }
 .icon-box svg { flex: none; }
@@ -464,7 +510,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 }
 
 
-.ask fieldset { margin: 0 0 12px; padding: 0; border: 0; }
+.ask fieldset { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
 .ask legend { margin-bottom: 8px; font-weight: 600; }
 .ask fieldset label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .ask input { accent-color: var(--main); }
@@ -610,6 +656,9 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .program-do > .no-phone.no-phone { display: none; }
   .program-do .more { display: block; }
   .program-tabs { margin: 8px 0; }
+  .profile-top { padding: 12px; }
+  .profile-who { gap: 12px; }
+  .profile-who .avatar { width: 64px; height: 64px; font-size: 28px; }
 
   /* the box gets the whole width, with Recent and Top under it */
   .comment-box { display: flex; flex-direction: column; }

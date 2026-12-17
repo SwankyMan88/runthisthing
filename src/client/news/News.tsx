@@ -2,15 +2,16 @@
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { ago } from "../ago.ts";
+import { Avatar, Card, Picture, type Program } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, type Comment } from "../comments/Discussion.tsx";
 import { Ask, Text, Votes } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item as MenuItem } from "../Menu.tsx";
+import { best, followItems, profileOf, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
 
-export type Program = { name: string; by: string; img: string; url: string };
 export type Post = Item & {
   id: string;
   text: string;
@@ -20,16 +21,16 @@ export type Post = Item & {
   muted?: boolean; // no notifications from this post
   hidden?: "hid" | "reported";
 };
-type People = { following: string[]; followers: string[] };
-type Props = { user?: string; people: People; programs: Program[]; start: Post[] };
+type Props = { user?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[] };
 
 const step = 15;
 
 // TODO: like Discussion, everything here only changes this page until the server is in
-export function News({ user, people, programs, start }: Props) {
+export function News({ user, bonds: old, programs, start }: Props) {
+  const following = Object.keys(old).filter(n => old[n]!.you);
   // only sorted once, so posts don't jump around when you follow someone
-  const [all, setAll] = useState(() => feed(start, people.following, user));
-  const [following, setFollowing] = useState(people.following);
+  const [all, setAll] = useState(() => feed(start, following, user, following.filter(n => best(old[n]!))));
+  const [bonds, setBonds] = useState(old);
   const [max, setMax] = useState(step);
   const [picked, setPicked] = useState("");
   const [asking, setAsking] = useState<{ what: "delete" | "report"; post: Post }>();
@@ -50,7 +51,6 @@ export function News({ user, people, programs, start }: Props) {
   }, [hash]);
 
   const change = (id: string, to: Partial<Post>) => setAll(old => old.map(p => p.id === id ? { ...p, ...to } : p));
-  const follow = (name: string) => setFollowing(old => old.includes(name) ? old.filter(n => n !== name) : [...old, name]);
   const send = (text: string) => {
     setAll(old => [{ id: crypto.randomUUID(), by: user!, at: new Date(), text, program, up: 0, down: 0, comments: [] }, ...old]);
     setPicked("");
@@ -60,7 +60,7 @@ export function News({ user, people, programs, start }: Props) {
     <div className="discussion">
       {user ? (
         <CommentBox
-          label="Write a post" button="Post" onSend={send} above={program && <Thumb {...program} />}
+          label="Write a post" button="Post" onSend={send} above={program && <Card {...program} kind="post-card" />}
           tools={programs.length > 0 && (
             <select className={"btn" + (program ? " is-selected" : "")} aria-label="Add a program" value={picked} onChange={e => setPicked(e.target.value)}>
               <option value="">{program ? "No program" : "Add a program"}</option>
@@ -69,12 +69,12 @@ export function News({ user, people, programs, start }: Props) {
           )}
         />
       ) : <p><a href="#signin">Sign in</a> or <a href="#signup">sign up</a> to post and follow people.</p>}
-      {user && !people.following.length && all.length > 0 && <p className="quiet">Follow people to see their stuff here. Until then, this is what's popular.</p>}
+      {user && !following.length && all.length > 0 && <p className="quiet">Follow people to see their stuff here. Until then, this is what's popular.</p>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
         ? <Activity key={p.id} {...p} />
-        : <One key={p.id} post={p} hash={hash} user={user} follows={following.includes(p.by)} followsYou={people.followers.includes(p.by)} change={to => change(p.id, to)} follow={() => follow(p.by)} ask={what => setAsking({ what, post: p })} />)}
+        : <One key={p.id} post={p} hash={hash} user={user} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={b => setBonds(all => ({ ...all, [p.by]: b }))} ask={what => setAsking({ what, post: p })} />)}
       {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
 
       {asking && (
@@ -90,27 +90,13 @@ export function News({ user, people, programs, start }: Props) {
 // is this link to the post, or to a comment on it?
 const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || p.comments.some(c => hash === "#comment-" + c.id);
 
-const Picture = ({ img, kind }: { img: string; kind: string }) => img
-  ? <img className={kind} src={img} alt="" loading="lazy" />
-  : <span className={kind + " card-empty"}><Icon svg={icons.play} /></span>;
-
-const Thumb = ({ name, by, img, url }: Program) => (
-  <div className="card post-card">
-    <Picture img={img} kind="card-thumb" />
-    <div className="card-info">
-      <a className="card-name" href={url} title={name}>{name}</a>
-      <a className="card-by" href="#creator">{by}</a>
-    </div>
-  </div>
-);
-
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
 
 const Activity = ({ by, did, program, where, text, at }: Post) => (
   <div className="comment activity">
-    <span className="avatar" aria-hidden="true">{by[0]!.toUpperCase()}</span>
+    <Avatar name={by} />
     <div className="comment-body">
-      <a href="#creator">{by}</a> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
+      <a href={profileOf(by)}>{by}</a> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
     </div>
   </div>
@@ -120,14 +106,13 @@ type OneProps = {
   post: Post;
   hash: string;
   user?: string;
-  follows: boolean;
-  followsYou: boolean;
+  bond: Bond;
   change: (to: Partial<Post>) => void;
-  follow: () => void;
+  setBond: (b: Bond) => void;
   ask: (what: "delete" | "report") => void;
 };
 
-function One({ post: p, hash, user, follows, followsYou, change, follow, ask }: OneProps) {
+function One({ post: p, hash, user, bond, change, setBond, ask }: OneProps) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(p.comments.filter(c => !c.deleted).length);
   const [editing, setEditing] = useState(false);
@@ -161,30 +146,30 @@ function One({ post: p, hash, user, follows, followsYou, change, follow, ask }: 
   };
   const items: MenuItem[] = [["Copy link", () => navigator.clipboard.writeText(location.href.split("#")[0] + "#post-" + p.id)]];
   if (user) {
-    if (!mine && p.from !== "site") items.push([follows ? "Unfollow" : followsYou ? "Follow back" : "Follow", follow]);
+    if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute post" : "Mute post", () => change({ muted: !p.muted })]);
     if (mine) items.push(["Edit", () => setEditing(true)], ["Delete", () => ask("delete")]);
     else items.push(["Hide", () => change({ hidden: "hid" })]);
   }
   if (!mine && p.from !== "site") items.push(["Report", () => ask("report")]);
 
-  const status = p.from || mine || !user ? "" : follows && followsYou ? "Friends" : followsYou ? "Follows you" : "";
+  const known = p.from || mine || !user ? "" : status(bond);
   return (
     <article ref={box} className={"comment" + (target ? " is-target" : "")} aria-label={"Post by " + p.by}>
-      <span className="avatar" aria-hidden="true">{p.by[0]!.toUpperCase()}</span>
+      <Avatar name={p.by} />
       <div className="comment-body">
         <div className="comment-top">
-          <a className="cut" href="#creator">{p.by}</a>
+          <a className="cut" href={profileOf(p.by)}>{p.by}</a>
           {p.from && <span className="badge">{p.from === "site" ? "Official" : "Team"}</span>}
           <span className="quiet">
             <When at={p.at} />
             {p.edited && <span title={p.edited.toLocaleString()}> (edited)</span>}
-            {status && " · " + status}
+            {known && " · " + known}
             {p.muted && " · Muted"}
           </span>
           <button className="btn btn-icon" aria-label={"Options for this post by " + p.by} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
         </div>
-        {p.program && <Thumb {...p.program} />}
+        {p.program && <Card {...p.program} kind="post-card" />}
         {editing
           ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={() => setEditing(false)} onSend={text => { if (text !== p.text) change({ text, edited: new Date() }); setEditing(false); }} />
           : <Text text={p.text} />}

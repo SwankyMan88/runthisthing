@@ -77,7 +77,7 @@ const card = ([name, by, likes, forks, devs, img], state = "normal") => `<articl
   ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
   <div class="card-info">
     <a class="card-name" href="run.html" title="${name}">${name}</a>
-    <a class="card-by" href="#creator">${by}</a>
+    <a class="card-by" href="profile.html?${by}">${by}</a>
     <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
   </div>
 </article>`;
@@ -187,7 +187,7 @@ const programTop = (selected, name) => {
   <div class="program-top">
     <div class="program-name">
       <h1 id="name">${name}</h1>
-      <p class="quiet">by <a href="#creator">pixelfern</a></p>
+      <p class="quiet">by <a href="profile.html?pixelfern">pixelfern</a></p>
     </div>
     <div class="program-do">
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>

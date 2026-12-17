@@ -62,7 +62,7 @@
       post("a4", "grumpy", 1, "", 0, { did: "forked", program: dodge }),
       ...Array.from({ length: 14 }, (_, i) => post("m" + i, i % 2 ? "mossy" : "newperson", 50 + i * 9, `Day ${14 - i} of making a game every day`, 14 - i)),
     ];
-    const people = { following: ["pixelfern", "mossy", "Pixel Pals"], followers: ["mossy", "newperson"] };
+    const bonds = { pixelfern: { you: 1, them: 0 }, mossy: { you: 1, them: 1 }, "Pixel Pals": { you: 1, them: 0 }, newperson: { you: 0, them: 1 } };
 
     let root;
     const open = version => {
@@ -70,7 +70,7 @@
       show(version === "out" ? "out" : "user", "news");
       root = openNews($("feed"), {
         user: version === "out" ? undefined : "orbitkid",
-        people: version === "user" ? people : { following: [], followers: [] },
+        bonds: version === "user" ? bonds : {},
         programs: mine.map(([name, img]) => program(name, "orbitkid", img)),
         start: version === "none" ? [] : posts,
       });

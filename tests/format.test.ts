@@ -14,7 +14,7 @@ test("Discord style", () => {
   for (const plain of ["a || b", "||||", "#1", "a@b", "email me@site"]) is(plain, `<p>${plain}</p>`);
   is("# Big", "<h3>Big</h3>");
   assert.match(format("| a |\n| --- |\n| b |"), /<table>/);
-  assert.match(format("hi @mossy!"), /hi <a class="name" href="#mossy">@mossy<\/a>!/);
+  assert.match(format("hi @mossy!"), /hi <a class="name" href="profile\.html\?mossy">@mossy<\/a>!/);
 });
 
 test("links show where they really go, and file names aren't links", () => {

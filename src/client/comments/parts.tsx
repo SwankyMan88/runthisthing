@@ -14,12 +14,12 @@ export const Votes = ({ on, off, onVote }: { on: Scored; off: boolean; onVote: (
   </Fragment>
 ));
 
-const reasons = ["Mean or bullying", "Spam", "Shares personal information", "Not appropriate", "Something else"];
-const showModal = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };
+const usual = ["Mean or bullying", "Spam", "Shares personal information", "Not appropriate", "Something else"];
+export const showModal = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };
 
-type AskProps = { what: "delete" | "report"; thing: string; by: string; onClose: () => void; onDelete: () => void; onReport: () => void };
+type AskProps = { what: "delete" | "report"; thing: string; by: string; reasons?: string[]; onClose: () => void; onDelete?: () => void; onReport: () => void };
 
-export const Ask = ({ what, thing, by, onClose, onDelete, onReport }: AskProps) => (
+export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onReport }: AskProps) => (
   <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={onClose}>
     {what === "delete" ? <>
       <p id="ask">Delete this {thing}? You can't undo this.</p>
@@ -31,7 +31,7 @@ export const Ask = ({ what, thing, by, onClose, onDelete, onReport }: AskProps) 
       // TODO: send the reason and details to the moderators
       <form method="dialog" onSubmit={e => { if ((e.nativeEvent as SubmitEvent).submitter?.dataset.send) onReport(); }}>
         <fieldset>
-          <legend id="ask">What's wrong with this {thing} by {by}?</legend>
+          <legend id="ask">What's wrong with {thing === "profile" ? `${by}'s profile` : `this ${thing} by ${by}`}?</legend>
           {reasons.map(r => <label key={r}><input type="radio" name="reason" value={r} required />{r}</label>)}
         </fieldset>
         <label>Anything else we should know? <textarea name="details" rows={2} maxLength={500} /></label>

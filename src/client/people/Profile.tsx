@@ -1,0 +1,205 @@
+// Someone's profile: who they are, their programs, and the people they know
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { Avatar, Card, compact, type Program } from "../Card.tsx";
+import { Ask, showModal } from "../comments/parts.tsx";
+import { Icon } from "../editor/Icon.tsx";
+import * as icons from "../icons.ts";
+import { Menu, type Item } from "../Menu.tsx";
+import { best, followItems, followWord, friends, profileOf, status, strangers, toggle, type Bond } from "./bond.ts";
+
+export type Person = { name: string; bio: string; img?: string; banner?: string };
+type View = "friends" | "followers" | "following";
+type Props = {
+  user?: string;
+  who: Person & { joined: Date; posts: number; comments: number };
+  programs: (Program & { likes: number; at: Date })[];
+  people: Person[]; // everyone on the lists below
+  lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
+  bonds: Record<string, Bond>; // yours, with everyone
+};
+
+const step = 24;
+const views: View[] = ["friends", "followers", "following"];
+const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Something else"];
+
+// TODO: everything here only changes this page until the server is in. Blocking has to happen there too, or it's easy to get around
+export function Profile({ user, who: start, programs, people, lists, bonds: old }: Props) {
+  const [who, setWho] = useState(start);
+  const [bonds, setBonds] = useState(old);
+  const [hash, setHash] = useState(location.hash);
+  const [sort, setSort] = useState<"Recent" | "Top">("Recent");
+  const [max, setMax] = useState(step);
+  const [menu, setMenu] = useState<{ x: number; y: number }>();
+  const [asking, setAsking] = useState<"edit" | "report" | "block">();
+  const [hidden, setHidden] = useState<"reported" | "blocked">();
+  const mine = user === start.name;
+  const bond = bonds[start.name] ?? strangers;
+  const view = views.find(v => hash === "#" + v);
+
+  useEffect(() => {
+    const look = () => setHash(location.hash);
+    addEventListener("hashchange", look);
+    return () => removeEventListener("hashchange", look);
+  }, []);
+
+  const setBond = (name: string, b: Bond) => setBonds(all => ({ ...all, [name]: b }));
+
+  const list = (v: View) => {
+    const has = ({ you, them }: Bond) => v === "friends" ? you > 0 && them > 0 : v === "followers" ? them > 0 : you > 0;
+    if (mine) return Object.keys(bonds).filter(n => has(bonds[n]!));
+    const you = user && has({ you: bond.them, them: bond.you }) ? [user] : []; // from their side
+    return [...you, ...lists[v].filter(n => n !== user)];
+  };
+  const rank = (n: string) => { const b = bonds[n] ?? strangers; return best(b) ? 2 : friends(b) ? 1 : 0; };
+  // only listed when you open it, so people don't vanish while you're unfollowing
+  const shown = useMemo(() => view && list(view).sort((a, b) => rank(b) - rank(a)), [view]);
+
+  const sorted = programs.toSorted((a, b) => sort === "Top" ? b.likes - a.likes : +b.at - +a.at);
+  const total = (key: "likes" | "forks") => programs.reduce((n, p) => n + (p[key] ?? 0), 0);
+  const stats: [number, string, string][] = [
+    [programs.length, "program", "programs"], [total("likes"), "thumbs-up", "thumbs-up"], [total("forks"), "fork", "forks"],
+    [who.posts, "post", "posts"], [who.comments, "comment", "comments"],
+  ];
+
+  const showMenu = (e: MouseEvent) => {
+    const at = e.currentTarget.getBoundingClientRect();
+    setMenu({ x: at.right - 170, y: at.bottom + 4 });
+  };
+  const items: Item[] = [["Copy link", () => navigator.clipboard.writeText(location.href.split("#")[0]!)]];
+  if (user && !mine) items.push(...followItems(bond, b => setBond(start.name, b)), ["Block", () => setAsking("block")]);
+  if (!mine) items.push(["Report", () => setAsking("report")]);
+
+  if (hidden) return (
+    <p className="quiet">
+      {hidden === "blocked" ? `You blocked ${who.name}.` : "You reported this profile."}{" "}
+      <button className="link" onClick={() => setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show it"}</button>
+    </p>
+  );
+
+  return <>
+    <header className={"profile-top" + (who.banner ? " has-banner" : "")}>
+      {who.banner && <img className="profile-banner" src={who.banner} alt="" />}
+      <div className="profile-who">
+        <Avatar name={who.name} img={who.img} />
+        <div className="profile-name">
+          <h1>{who.name}</h1>
+          {user && !mine && status(bond) && <span className="quiet">{status(bond)}</span>}
+        </div>
+        <div className="profile-do">
+          {mine && <button className="btn btn-second" onClick={() => setAsking("edit")}><span>Edit</span></button>}
+          {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setBond(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
+          <button className="btn btn-icon" aria-label={"Options for " + who.name} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
+        </div>
+      </div>
+      {who.bio && <p className="profile-bio">{who.bio}</p>}
+      <nav className="profile-stats" aria-label="People">
+        {views.map(v => {
+          const n = list(v).length;
+          return <a key={v} href={"#" + v} aria-current={v === view ? "page" : undefined}><b>{compact(n)}</b> {n === 1 && v !== "following" ? v.slice(0, -1) : v}</a>;
+        })}
+      </nav>
+      <p className="profile-stats quiet">
+        {stats.map(([n, one, many]) => <span key={many} title={String(n)}><b>{compact(n)}</b> {n === 1 ? one : many}</span>)}
+        <span title={who.joined.toLocaleDateString()}>Joined {who.joined.toLocaleDateString("en", { month: "long", year: "numeric" })}</span>
+      </p>
+    </header>
+
+    <div className="page-top">
+      <h2>{view ? view[0]!.toUpperCase() + view.slice(1) : "Programs"}</h2>
+      {view ? <a className="btn" href="#programs"><span>Back to programs</span></a> : programs.length > 1 && (
+        <div className="tabs">
+          {(["Recent", "Top"] as const).map(s => (
+            <button key={s} className={"btn" + (s === sort ? " is-selected" : "")} aria-pressed={s === sort} onClick={() => { setSort(s); setMax(step); }}><span>{s}</span></button>
+          ))}
+        </div>
+      )}
+    </div>
+
+    {shown ? <>
+      {!shown.length && <p className="quiet">Nobody yet.</p>}
+      <ul className="person-list">
+        {shown.map(n => {
+          const p = people.find(x => x.name === n) ?? { name: n, bio: "" };
+          const b = bonds[n] ?? strangers;
+          return (
+            <li key={n}>
+              <Avatar {...p} />
+              <div>
+                <a href={profileOf(n)}>{n}</a> <span className="quiet">{n === user ? "You" : user && status(b)}</span>
+                {p.bio && <p className="quiet">{p.bio}</p>}
+              </div>
+              {user && n !== user && <button className="btn btn-second" aria-label={`${followWord(b)} ${n}`} onClick={() => setBond(n, toggle(b))}><span>{followWord(b)}</span></button>}
+            </li>
+          );
+        })}
+      </ul>
+    </> : <>
+      {!programs.length && <p className="quiet">No programs yet.</p>}
+      <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} />)}</div>
+      {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
+    </>}
+
+    {menu && <Menu {...menu} items={items} onClose={() => setMenu(undefined)} />}
+    {asking === "edit" && <Edit who={who} programs={programs} onClose={() => setAsking(undefined)} onSave={to => setWho({ ...who, ...to })} />}
+    {asking === "report" && <Ask what="report" thing="profile" by={who.name} reasons={reasons} onClose={() => setAsking(undefined)} onReport={() => setHidden("reported")} />}
+    {asking === "block" && (
+      <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={() => setAsking(undefined)}>
+        <p id="ask">Block {who.name}? You won't see each other's posts or comments, and you'll stop following each other. They won't be told.</p>
+        <form method="dialog">
+          <button className="btn btn-second"><span>Cancel</span></button>
+          <button className="btn btn-danger" onClick={() => { setBond(start.name, strangers); setHidden("blocked"); }}><span>Block</span></button>
+        </form>
+      </dialog>
+    )}
+  </>;
+}
+
+type EditProps = { who: Person; programs: Program[]; onClose: () => void; onSave: (to: Person) => void };
+
+// pictures come from your programs' thumbnails, so nobody can upload anything
+function Edit({ who, programs, onClose, onSave }: EditProps) {
+  // yours stay on the list even if you deleted the program they came from
+  const images = [...new Set([who.img, who.banner, ...programs.map(p => p.img)])].filter(img => !!img) as string[];
+  const nameOf = (img: string) => programs.find(p => p.img === img)?.name ?? "The one you have now";
+  const choose = (name: "img" | "banner", label: string) => (
+    <fieldset>
+      <legend>{label}</legend>
+      <div className="image-picks">
+        {["", ...images].map((img, i) => (
+          <label key={img} title={i ? nameOf(img) : "None"}>
+            <input type="radio" name={name} value={img} defaultChecked={img === (who[name] ?? "")} />
+            {img ? <img src={img} alt={nameOf(img)} /> : <span>None</span>}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    if (!(e.nativeEvent as SubmitEvent).submitter?.dataset.send) return;
+    const get = (key: string) => String(new FormData(e.currentTarget).get(key) ?? "").trim();
+    onSave({ name: get("name"), bio: get("bio"), img: get("img"), banner: get("banner") });
+  };
+
+  return (
+    <dialog className="ask edit-profile" ref={showModal} aria-label="Edit your profile" onClose={onClose}>
+      <form method="dialog" onSubmit={save}>
+        {choose("img", "Picture")}
+        {choose("banner", "Banner")}
+        <p className="quiet">{images.length ? "These are the thumbnails from your programs." : "Make a program, and you can use its thumbnail here."}</p>
+        {/* TODO: the server checks if the name is taken */}
+        <label>Name <input name="name" defaultValue={who.name} required minLength={2} maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" title="Letters, numbers, - and _" autoComplete="off" /></label>
+        <label>Bio <textarea name="bio" rows={3} maxLength={200} defaultValue={who.bio} /></label>
+        <p className="quiet">Everyone can see this, so leave out your real name, school and where you live.</p>
+        <button className="btn btn-second" formNoValidate><span>Cancel</span></button>
+        <button className="btn btn-main" data-send="yes"><span>Save</span></button>
+      </form>
+    </dialog>
+  );
+}
+
+export const openProfile = (box: HTMLElement, props: Props) => {
+  const root = createRoot(box);
+  root.render(<Profile {...props} />);
+  return root;
+};

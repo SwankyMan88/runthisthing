@@ -4,7 +4,7 @@ import { feed, type Item } from "../src/client/news/feed.ts";
 
 const now = Date.now();
 const item = (by: string, hours: number, more: Partial<Item> = {}): Item => ({ by, at: new Date(now - hours * 3600000), up: 0, down: 0, ...more });
-const who = (all: Item[], following: string[], user?: string) => feed(all, following, user, now).map(p => p.by).join(" ");
+const who = (all: Item[], following: string[], user?: string, best?: string[]) => feed(all, following, user, best, now).map(p => p.by).join(" ");
 
 test("people you follow come first, newest first", () => {
   assert.equal(who([item("stranger", 0, { up: 99 }), item("mossy", 5), item("fern", 1)], ["mossy", "fern"]), "fern mossy stranger");
@@ -13,6 +13,11 @@ test("people you follow come first, newest first", () => {
 test("one new person after every 4", () => {
   const all = [...Array.from({ length: 9 }, (_, i) => item("mossy", i)), item("liked", 1, { up: 9 }), item("new", 1), item("hated", 1, { down: 9 })];
   assert.equal(who(all, ["mossy"]), "mossy mossy mossy mossy liked mossy mossy mossy mossy new mossy hated");
+});
+
+test("best friends go on top, but not forever", () => {
+  const all = [item("mossy", 1), item("fern", 40), item("fern", 100), item("mossy", 90)];
+  assert.equal(who(all, ["mossy", "fern"], "me", ["fern"]), "fern mossy mossy fern");
 });
 
 test("activity only comes from people you follow", () => {

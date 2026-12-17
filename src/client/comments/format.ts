@@ -1,5 +1,6 @@
 // Turns a comment into safe HTML. Markdown, plus ||spoilers|| and @names like Discord
 import MarkdownIt from "markdown-it";
+import { profileOf } from "../people/bond.ts";
 
 // html stays off, so any tags people type show up as text. No pictures, and no [links](that hide) where they go
 const md = new MarkdownIt({ breaks: true, linkify: true });
@@ -44,7 +45,7 @@ md.inline.ruler.before("emphasis", "name", (state, silent) => {
   const name = /^@([a-z0-9][a-z0-9_-]{1,29})/i.exec(state.src.slice(state.pos, state.pos + 31))?.[1];
   if (!name || /\w/.test(state.src[state.pos - 1] ?? "")) return false;
   if (!silent) {
-    state.push("name_open", "a", 1).attrs = [["class", "name"], ["href", "#" + name]]; // TODO: link to their profile
+    state.push("name_open", "a", 1).attrs = [["class", "name"], ["href", profileOf(name)]];
     state.push("text", "", 0).content = "@" + name;
     state.push("name_close", "a", -1);
   }

@@ -5,6 +5,7 @@ import { ago } from "../ago.ts";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
+import { profileOf } from "../people/bond.ts";
 import { CommentBox } from "./CommentBox.tsx";
 import { Ask, Text, Votes } from "./parts.tsx";
 import { score, type Scored } from "./score.ts";
@@ -140,7 +141,7 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
           <p className="quiet">{hidden} {c.reported && <button className="link" onClick={() => change(c.id, { reported: false })}>Show it</button>}</p>
         ) : <>
           <div className="comment-top">
-            <a className="cut" href="#creator">{c.by}</a>
+            <a className="cut" href={profileOf(c.by)}>{c.by}</a>
             {c.by === owner && <span className="badge">{ownerIs}</span>}
             <span className="quiet">
               <time dateTime={c.at.toISOString()} title={c.at.toLocaleString()}>{ago(c.at)}</time>
