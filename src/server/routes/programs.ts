@@ -19,6 +19,8 @@ export const card = `p.id, p.name, p.updated, ${img}, (SELECT name FROM people W
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
 
 const week = 7 * 86400000, perPage = 24;
+/** For LIKE ... ESCAPE '\': text with its % and _ taken literally, or "" when there's nothing to look for */
+export const likeFrom = (q: unknown) => typeof q === "string" && q.trim() && q.length <= 100 ? `%${q.trim().replace(/[\\%_]/g, "\\$&")}%` : "";
 // TODO: Trending and Top look at every program. Save the totals once that's slow
 const trending = "(SELECT count(*) FROM likes WHERE program = p.id AND created > ?1) DESC,";
 const sorts = new Map<unknown, string>([["recent", ""], ["top", "likes DESC,"]]);
@@ -64,11 +66,12 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.status(201).json({ id, updated: now });
   });
 
+  // ?q= only finds programs with that in the name. TODO: search the code and docs too?
   router.get("/", async (req, res) => {
     const sort = sorts.get(req.query.sort) ?? trending;
     const page = Math.min(Math.max(Math.trunc(Number(req.query.page)) || 0, 0), 1000);
-    const { results } = await db.prepare(`SELECT ${card} FROM programs p ORDER BY ${sort} p.created DESC, p.id LIMIT ?2 OFFSET ?3`)
-      .bind(Date.now() - week, perPage + 1, page * perPage).all();
+    const { results } = await db.prepare(`SELECT ${card} FROM programs p WHERE ?4 = '' OR p.name LIKE ?4 ESCAPE '\\' ORDER BY ${sort} p.created DESC, p.id LIMIT ?2 OFFSET ?3`)
+      .bind(Date.now() - week, perPage + 1, page * perPage, likeFrom(req.query.q)).all();
     res.json({ programs: results.slice(0, perPage), more: results.length > perPage });
   });
 

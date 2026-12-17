@@ -3,7 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { reportFrom } from "./comments.ts";
 import { unread } from "./notifications.ts";
-import { card, img } from "./programs.ts";
+import { card, img, likeFrom } from "./programs.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
 
@@ -40,6 +40,16 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   });
 
   // you and them are how much the viewer and each person follow each other: 0, 1, or 2 for best friends
+  // exact name first, then the shortest
+  router.get("/people", async (req, res) => {
+    const like = likeFrom(req.query.q);
+    if (!like) return void res.json([]);
+    const { results } = await db.prepare(`
+      SELECT name, bio, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img FROM people
+      WHERE name LIKE ?1 ESCAPE '\\' ORDER BY name = ?2 DESC, length(name), name LIMIT 20`).bind(like, String(req.query.q).trim()).all();
+    res.json(results);
+  });
+
   router.get("/people/:name", async (req, res) => {
     const who = await db.prepare(`
       SELECT id, name, bio, joined,

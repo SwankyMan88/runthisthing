@@ -307,6 +307,7 @@ img:is(.card-thumb, .tiny-thumb, .avatar) { object-position: top; }
 .sidebar p { margin: 8px; font-size: 14px; }
 .sidebar h2 { margin: 0 8px; font-size: 14px; }
 .sidebar .search { margin: 4px 0 8px; }
+main > .search.phone { width: 100%; margin-bottom: 8px; }
 .sidebar ul { margin: 0; padding: 0; list-style: none; }
 .side-row { display: flex; align-items: center; justify-content: space-between; }
 .side-row .btn:not(.btn-icon) { width: auto; }

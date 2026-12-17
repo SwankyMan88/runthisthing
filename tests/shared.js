@@ -47,11 +47,11 @@ const header = user => `<header class="header">
     <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side">${icon("menu-2")}</button>
     <a class="logo" href="news.html">RunThisThing</a>
   </div>
-  <form class="search" role="search" action="#search">
-    ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search programs">
+  <form class="search" role="search" action="search.html">
+    ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search" value="${esc(new URLSearchParams(location.search).get("q") ?? "")}" required>
   </form>
   <div>
-    <a class="btn btn-icon phone" href="#search" aria-label="Search">${icon("search")}</a>
+    <a class="btn btn-icon phone" href="search.html" aria-label="Search">${icon("search")}</a>
     <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="program.html?new"><span>${icon("plus")}New program</span></a>
     ${user ? `<a class="btn btn-main btn-icon phone" href="program.html?new" aria-label="New program">${icon("plus")}</a>
     <details class="more notes" id="notes">

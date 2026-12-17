@@ -551,3 +551,13 @@ test("notifications", async () => {
   assert.deepEqual([await unread(), (await notes()).slice(0, 3)], [1, ["mossy comment new", "mossy invite", "mossy comment"]]);
   close();
 });
+
+test("search", async () => {
+  const { call, close } = await start();
+  for (const name of ["Rock Dodge", "rocket", "100% fun", "100 fun", "Pong"]) await call("POST", "/", "a", { name, files });
+  const programs = async (q: string, sort = "recent") => (await call("GET", `/?sort=${sort}&q=${encodeURIComponent(q)}`)).data.programs.map((p: any) => p.name);
+  assert.deepEqual([await programs("ROCK"), await programs("100%"), await programs("_"), (await programs("  ")).length], [["rocket", "Rock Dodge"], ["100% fun"], [], 5]);
+  const people = async (q: string) => (await call("GET", `/people?q=${encodeURIComponent(q)}`)).data.map((p: any) => p.name);
+  assert.deepEqual([await people("o"), await people("MOSSY"), await people(""), await people("%")], [["mossy", "orbitkid", "newperson"], ["mossy"], [], []]);
+  close();
+});
