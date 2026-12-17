@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The News page with fake posts. Not part of the live site. Needs npm run dev -->
+<!-- The real News page, or ?fake for one full of made-up posts. Needs npm run dev, and npm run server for the real one -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -15,20 +15,32 @@
     <div class="page-top"><h1>News</h1></div>
     <div id="feed"></div>
 
-    <p class="quiet">Test versions, not part of the page:</p>
+    <div id="fake" hidden><p class="quiet">Test versions, not part of the page:</p>
     <div class="program-do" id="try">
       <button class="btn is-selected" value="user"><span>Signed in</span></button>
       <button class="btn" value="new"><span>Follows nobody</span></button>
       <button class="btn" value="out"><span>Signed out</span></button>
       <button class="btn" value="none"><span>No posts</span></button>
-    </div>
+    </div></div>
   </main>
   </div>
 
   <script src="shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
-    import { openNews } from "/src/client/news/News.tsx";
+    import { loadPosts, openNews } from "/src/client/news/News.tsx";
+
+    const fake = location.search === "?fake";
+    if (!fake) {
+      const [{ data: me }, { posts, error }, { data: invites }] = await Promise.all([api("/me"), loadPosts(), api("/programs/invites")]);
+      show(me.name ? me : "out", "news");
+      if (Array.isArray(invites)) for (const i of invites) posts.push({
+        id: "i" + i.id, by: i.by, at: new Date(i.created), text: "", up: 0, down: 0, did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: i.img, url: "program.html?" + i.id },
+        answer: async yes => (await api(`/programs/${i.id}/${yes ? "join" : "leave"}`, {})).error,
+      });
+      if (error) $("feed").textContent = error;
+      else openNews($("feed"), { user: me.name, img: me.img, bonds: {}, programs: (me.programs ?? []).map(p => ({ ...p, url: "program.html?" + p.id })), start: posts, saves: true });
+    }
 
     // fake posts, delete later
     const at = hours => new Date(Date.now() - hours * 3600000);
@@ -64,12 +76,6 @@
       post("a4", "grumpy", 1, "", 0, { did: "forked", program: dodge }),
       ...Array.from({ length: 14 }, (_, i) => post("m" + i, i % 2 ? "mossy" : "newperson", 50 + i * 9, `Day ${14 - i} of making a game every day`, 14 - i)),
     ];
-    // real ones, if npm run server is on and you're signed in
-    const { data: invites } = await api("/programs/invites");
-    if (Array.isArray(invites)) for (const i of invites) posts.push(post("i" + i.id, i.by, 0, "", 0, {
-      at: new Date(i.created), did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: i.img, url: "program.html?" + i.id },
-      answer: async yes => (await api(`/programs/${i.id}/${yes ? "join" : "leave"}`, {})).error,
-    }));
     const bonds = { pixelfern: { you: 1, them: 0 }, mossy: { you: 1, them: 1 }, "Pixel Pals": { you: 1, them: 0 }, newperson: { you: 0, them: 1 } };
 
     let root;
@@ -84,7 +90,10 @@
       });
     };
     pick($("try"), b => open(b.value));
-    open("user");
+    if (fake) {
+      $("fake").hidden = false;
+      open("user");
+    }
   </script>
 </body>
 </html>

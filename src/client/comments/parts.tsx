@@ -64,7 +64,7 @@ export function Text({ text }: { text: string }) {
   const html = useMemo(() => ({ __html: format(text) }), [text]);
 
   useEffect(() => {
-    const watch = new ResizeObserver(() => setTall(inside.current!.offsetHeight > 360));
+    const watch = new ResizeObserver(() => setTall((inside.current?.offsetHeight ?? 0) > 360));
     watch.observe(inside.current!);
     return () => watch.disconnect();
   }, []);

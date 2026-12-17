@@ -1,10 +1,11 @@
 // The News page: posts and activity, mostly from people you follow
 import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
 import { Avatar, Card, Picture, type Program } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
-import { Discussion, type Comment } from "../comments/Discussion.tsx";
+import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
 import { Ask, Text, Votes } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
@@ -15,19 +16,34 @@ import { feed, type Item } from "./feed.ts";
 export type Post = Item & {
   id: string;
   text: string;
+  img?: string;
   program?: Program;
-  comments: Comment[];
+  comments?: Comment[]; // real ones load when you open them
+  count?: number;
+  linked?: string; // the link to one of its comments you came here with
   edited?: Date;
   muted?: boolean;
   hidden?: "hid" | "reported";
   answer?: (yes: boolean) => Promise<string>;
 };
-type Props = { user?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[] };
+type Props = { user?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; saves?: boolean };
+type Change = (id: string, to: Partial<Post>) => Promise<string>;
 
 const step = 15;
 
-// TODO: like Discussion, everything here only changes this page until the server is in
-export function News({ user, bonds: old, programs, start }: Props) {
+export async function loadPosts(): Promise<{ posts: Post[]; error: string }> {
+  const [, kind, id] = /^#(post|comment)-(\d+)$/.exec(location.hash) ?? [];
+  const { data, error } = await api("/posts" + (kind ? `?${kind}=${id}` : ""));
+  return { error, posts: error ? [] : data.map((p: any) => ({
+    id: String(p.id), by: p.by, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text,
+    up: p.up, down: p.down, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
+    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, img: p.programImg, url: "program.html?" + p.program } : undefined,
+  })) };
+}
+
+// Without saves it only changes this page
+// TODO: following isn't saved yet, so real posts don't show it
+export function News({ user, img, bonds: old, programs, start, saves }: Props) {
   const following = Object.keys(old).filter(n => old[n]!.you);
   // only sorted once, so posts don't jump around when you follow someone
   const [all, setAll] = useState(() => feed(start, following, user, following.filter(n => best(old[n]!))));
@@ -41,7 +57,10 @@ export function News({ user, bonds: old, programs, start }: Props) {
 
   useEffect(() => {
     const timer = setInterval(tick, 60000);
-    const look = () => setHash(location.hash);
+    const look = () => {
+      if (saves && /^#(post|comment)-/.test(location.hash) && !document.getElementById(location.hash.slice(1))) return location.reload(); // it isn't loaded yet
+      setHash(location.hash);
+    };
     addEventListener("hashchange", look);
     return () => { clearInterval(timer); removeEventListener("hashchange", look); };
   }, []);
@@ -51,10 +70,32 @@ export function News({ user, bonds: old, programs, start }: Props) {
     if (at >= max) setMax(at + 1);
   }, [hash]);
 
-  const change = (id: string, to: Partial<Post>) => setAll(old => old.map(p => p.id === id ? { ...p, ...to } : p));
-  const send = (text: string) => {
-    setAll(old => [{ id: crypto.randomUUID(), by: user!, at: new Date(), text, program, up: 0, down: 0, comments: [] }, ...old]);
+  const save = async (path: string, body: object, method: string) => saves ? api("/posts" + path, body, method) : { data: {} as any, error: "" };
+  const set = (id: string, to: Partial<Post>) => setAll(old => old.map(p => p.id === id ? { ...p, ...to } : p));
+  const change: Change = async (id, to) => {
+    const before = all.find(p => p.id === id)!;
+    set(id, to);
+    if (before.hidden === "reported") return ""; // showing it again doesn't take back the report
+    const { error } = await save("/" + id, "vote" in to ? { vote: to.vote ?? 0 } : "hidden" in to ? { hidden: !!to.hidden } : to, "PATCH");
+    if (error) set(id, Object.fromEntries(Object.keys(to).map(k => [k, before[k as keyof Post]])));
+    return error;
+  };
+  const send = async (text: string) => {
+    const { data, error } = await save("", { text, program: program?.id }, "POST");
+    if (error) return error;
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, img, at: new Date(data.created ?? Date.now()), text, program, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     setPicked("");
+    return "";
+  };
+  const remove = async (p: Post) => {
+    const { error } = await save("/" + p.id, {}, "DELETE");
+    if (error) tell(error);
+    else setAll(old => old.filter(o => o.id !== p.id));
+  };
+  const report = async (p: Post, reason: string, details: string) => {
+    const { error } = await save(`/${p.id}/report`, { reason, details }, "POST");
+    if (error) tell(error);
+    else set(p.id, { hidden: "reported" });
   };
 
   return (
@@ -69,25 +110,25 @@ export function News({ user, bonds: old, programs, start }: Props) {
             </select>
           )}
         />
-      ) : <p><a href="#signin">Sign in</a> or <a href="#signup">sign up</a> to post.</p>}
+      ) : <p><a href="account.html">Sign in</a> or <a href="account.html?up">sign up</a> to post.</p>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
         ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
-        : <One key={p.id} post={p} hash={hash} user={user} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={b => setBonds(all => ({ ...all, [p.by]: b }))} ask={what => setAsking({ what, post: p })} />)}
+        : <One key={p.id} post={p} hash={hash} user={user} img={img} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={b => setBonds(all => ({ ...all, [p.by]: b }))} ask={what => setAsking({ what, post: p })} />)}
       {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
 
       {asking && (
         <Ask
           what={asking.what} thing="post" by={asking.post.by} onClose={() => setAsking(undefined)}
-          onDelete={() => setAll(old => old.filter(p => p.id !== asking.post.id))} onReport={() => change(asking.post.id, { hidden: "reported" })}
+          onDelete={() => remove(asking.post)} onReport={(reason, details) => report(asking.post, reason, details)}
         />
       )}
     </div>
   );
 }
 
-const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || p.comments.some(c => hash === "#comment-" + c.id);
+const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || hash !== "" && p.linked === hash || !!p.comments?.some(c => hash === "#comment-" + c.id);
 
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
 
@@ -125,20 +166,34 @@ type OneProps = {
   post: Post;
   hash: string;
   user?: string;
+  img?: string;
+  saves?: boolean;
   bond: Bond;
-  change: (to: Partial<Post>) => void;
+  change: (to: Partial<Post>) => Promise<string>;
   setBond: (b: Bond) => void;
   ask: (what: "delete" | "report") => void;
 };
 
-function One({ post: p, hash, user, bond, change, setBond, ask }: OneProps) {
+function One({ post: p, hash, user, img, saves, bond, change: send, setBond, ask }: OneProps) {
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState(p.comments.filter(c => !c.deleted).length);
+  const [count, setCount] = useState(p.count ?? p.comments?.filter(c => !c.deleted).length);
+  const [comments, setComments] = useState(p.comments);
+  const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const opened = useRef(open); // comments load the first time, then stay so nothing you wrote is lost
   opened.current ||= open;
   const box = useRef<HTMLElement>(null);
+  const busy = useRef(false);
+  const change = async (to: Partial<Post>) => {
+    if (busy.current) return "";
+    busy.current = true;
+    const problem = await send(to);
+    busy.current = false;
+    if (problem && to.text === undefined) tell(problem); // the box shows its own
+    return problem;
+  };
+  const saveTo = saves ? `/posts/${p.id}/comments` : undefined;
   const target = hash === "#post-" + p.id;
   const mine = p.by === user;
 
@@ -146,6 +201,12 @@ function One({ post: p, hash, user, bond, change, setBond, ask }: OneProps) {
     if (target) box.current?.scrollIntoView({ block: "center" });
     else if (isAt(p, hash)) setOpen(true); // Discussion scrolls to the comment itself
   }, [hash]);
+
+  useEffect(() => {
+    if (!open || comments || !saveTo) return;
+    setError("");
+    void loadComments(saveTo).then(got => got.error ? setError(got.error) : setComments(got.comments));
+  }, [open]);
 
   if (p.hidden) return (
     <article className="comment">
@@ -165,7 +226,7 @@ function One({ post: p, hash, user, bond, change, setBond, ask }: OneProps) {
   };
   const items: MenuItem[] = [["Copy link", () => navigator.clipboard.writeText(location.href.split("#")[0] + "#post-" + p.id)]];
   if (user) {
-    if (!mine && p.from !== "site") items.push(...followItems(bond, setBond));
+    if (!mine && p.from !== "site" && !saves) items.push(...followItems(bond, setBond));
     items.push([p.muted ? "Unmute post" : "Mute post", () => change({ muted: !p.muted })]);
     if (mine) items.push(["Edit", () => setEditing(true)], ["Delete", () => ask("delete")]);
     else items.push(["Hide", () => change({ hidden: "hid" })]);
@@ -174,8 +235,8 @@ function One({ post: p, hash, user, bond, change, setBond, ask }: OneProps) {
 
   const known = p.from || mine || !user ? "" : status(bond);
   return (
-    <article ref={box} className={"comment" + (target ? " is-target" : "")} aria-label={"Post by " + p.by}>
-      <Avatar name={p.by} />
+    <article ref={box} id={"post-" + p.id} className={"comment" + (target ? " is-target" : "")} aria-label={"Post by " + p.by}>
+      <Avatar name={p.by} img={p.img} />
       <div className="comment-body">
         <div className="comment-top">
           <a className="cut" href={profileOf(p.by)}>{p.by}</a>
@@ -190,7 +251,11 @@ function One({ post: p, hash, user, bond, change, setBond, ask }: OneProps) {
         </div>
         {p.program && <Card {...p.program} kind="post-card" />}
         {editing
-          ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={() => setEditing(false)} onSend={text => { if (text !== p.text) change({ text, edited: new Date() }); setEditing(false); }} />
+          ? <CommentBox label="Edit your post" button="Save" start={p.text} onCancel={() => setEditing(false)} onSend={async text => {
+              const problem = text === p.text ? "" : await change({ text, edited: new Date() });
+              if (!problem) setEditing(false);
+              return problem;
+            }} />
           : <Text text={p.text} />}
         <div className="comment-do">
           <Votes on={p} off={!user || mine} onVote={vote => change({ vote })} />
@@ -200,7 +265,8 @@ function One({ post: p, hash, user, bond, change, setBond, ask }: OneProps) {
         </div>
         {opened.current && (
           <div className="thread" hidden={!open}>
-            <Discussion user={user} owner={p.by} ownerIs="Author" developers={[]} start={p.comments} onCount={setCount} />
+            {error && <p className="quiet">{error}</p>}
+            {comments && <Discussion user={user} img={img} owner={p.by} ownerIs="Author" developers={[]} start={comments} onCount={setCount} saveTo={saveTo} />}
           </div>
         )}
       </div>

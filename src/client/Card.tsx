@@ -2,7 +2,7 @@ import { Icon } from "./editor/Icon.tsx";
 import * as icons from "./icons.ts";
 import { profileOf } from "./people/bond.ts";
 
-export type Program = { name: string; by: string; img: string; url: string; likes?: number; forks?: number; developers?: number };
+export type Program = { id?: string; name: string; by: string; img: string; url: string; likes?: number; forks?: number; developers?: number };
 
 const short = new Intl.NumberFormat("en", { notation: "compact" });
 export const compact = (n: number) => short.format(n);

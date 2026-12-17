@@ -1,17 +1,28 @@
-// Comments on programs: reading, writing, voting, pinning, reporting
+// Comments on programs and posts: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import { img } from "./programs.ts";
 
-const flag = (x: unknown) => x === true || x === false;
+export const flag = (x: unknown) => x === true || x === false;
+export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? text.trim() : "";
+export const badText = (what: string) => `${what} are 1 to 2000 letters.`;
+export function reportFrom(body: any): { reason: string; details: string } | undefined {
+  const { reason, details = "" } = body ?? {};
+  if (typeof reason === "string" && reason && reason.length <= 100 && typeof details === "string" && details.length <= 500) return { reason, details };
+}
 
-export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
+// what's different between the two. Posts don't have developers
+const kinds = {
+  program: { owner: "owner", develops: (program: string) => `EXISTS (SELECT 1 FROM developers WHERE program = ${program} AND person = ?3)` },
+  post: { owner: "author", develops: () => "0" },
+};
+
+export function comments(db: D1Database, userId: (req: Request) => Promise<string | undefined>, on: keyof typeof kinds) {
   const router = Router();
-  const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? text.trim() : "";
-  const badText = "Comments are 1 to 2000 letters.";
+  const { owner, develops } = kinds[on];
 
   // TODO: load older ones as you scroll. Past 2000, the oldest threads get left out
-  router.get("/:program/comments", async (req, res) => {
+  router.get("/:on/comments", async (req, res) => {
     const { results } = await db.prepare(`
       SELECT c.id, c.parent, c.text, c.created, c.edited, c.pinned, c.locked, c.deleted, iif(c.deleted, NULL, o.name) AS by,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture AND NOT c.deleted) AS img,
@@ -21,44 +32,44 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
         EXISTS (SELECT 1 FROM muted_threads WHERE comment = c.id AND person = ?2) AS muted,
         EXISTS (SELECT 1 FROM reports WHERE kind = 'comment' AND target = CAST(c.id AS TEXT) AND person = ?2) AS reported
       FROM comments c LEFT JOIN people o ON o.id = c.author LEFT JOIN comments t ON t.id = c.parent
-      WHERE c.program = ?1 ORDER BY coalesce(t.pinned, c.pinned) DESC, coalesce(c.parent, c.id) DESC, c.id LIMIT 2000`)
-      .bind(req.params.program, await userId(req) ?? "").all();
+      WHERE c.${on} = ?1 ORDER BY coalesce(t.pinned, c.pinned) DESC, coalesce(c.parent, c.id) DESC, c.id LIMIT 2000`)
+      .bind(req.params.on, await userId(req) ?? "").all();
     res.json(results);
   });
 
-  router.post("/:program/comments", async (req, res) => {
+  router.post("/:on/comments", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to comment." });
     const text = textFrom(req.body?.text), parent = Number(req.body?.parent) || null, now = Date.now();
-    if (!text) return void res.status(400).json({ error: badText });
+    if (!text) return void res.status(400).json({ error: badText("Comments") });
     const who = await db.prepare("SELECT (SELECT count(*) FROM comments WHERE author = people.id AND created > ?2) AS lately FROM people WHERE id = ?1").bind(person, now - 60000).first<{ lately: number }>();
     if (!who) return void res.status(403).json({ error: "Pick a name for yourself first." });
     if (who.lately >= 10) return void res.status(429).json({ error: "Too many comments. Wait a minute, then try again." });
 
     const made = await db.prepare(`
-      INSERT INTO comments (program, parent, author, text, created)
-      SELECT p.id, t.id, ?3, ?4, ?5 FROM programs p LEFT JOIN comments t ON t.id = ?2 AND t.program = p.id AND t.parent IS NULL
-      WHERE p.id = ?1 AND (?2 IS NULL OR t.locked = 0 OR t.locked = 1 AND EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?3))
-      RETURNING id, created`).bind(req.params.program, parent, person, text, now).first();
-    if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted, or it's developers only now." : "There's no program here. It might have been deleted." });
+      INSERT INTO comments (${on}, parent, author, text, created)
+      SELECT p.id, t.id, ?3, ?4, ?5 FROM ${on}s p LEFT JOIN comments t ON t.id = ?2 AND t.${on} = p.id AND t.parent IS NULL
+      WHERE p.id = ?1 AND (?2 IS NULL OR t.locked = 0 OR t.locked = 1 AND ${develops("p.id")})
+      RETURNING id, created`).bind(req.params.on, parent, person, text, now).first();
+    if (!made) return void res.status(403).json({ error: parent ? "You can't reply here. It might have been deleted, or it's developers only now." : `There's no ${on} here. It might have been deleted.` });
     res.status(201).json(made);
   });
 
   // changes one thing at a time
-  router.patch("/:program/comments/:id", async (req, res) => {
-    const { program, id } = req.params, person = await userId(req) ?? "";
+  router.patch("/:on/comments/:id", async (req, res) => {
+    const { id } = req.params, person = await userId(req) ?? "";
     const { text, pinned, locked, muted, vote } = req.body ?? {};
-    const run = async (sql: string, ...more: (string | number)[]) => (await db.prepare(sql).bind(id, program, person, ...more).run()).meta.changes > 0;
-    const here = "id = ?1 AND program = ?2", top = `${here} AND deleted = 0 AND parent IS NULL`, named = "EXISTS (SELECT 1 FROM people WHERE id = ?3)";
+    const run = async (sql: string, ...more: (string | number)[]) => (await db.prepare(sql).bind(id, req.params.on, person, ...more).run()).meta.changes > 0;
+    const here = `id = ?1 AND ${on} = ?2`, top = `${here} AND deleted = 0 AND parent IS NULL`, named = "EXISTS (SELECT 1 FROM people WHERE id = ?3)";
 
     let done: boolean;
     if (text !== undefined) {
-      if (!textFrom(text)) return void res.status(400).json({ error: badText });
+      if (!textFrom(text)) return void res.status(400).json({ error: badText("Comments") });
       done = await run(`UPDATE comments SET text = ?4, edited = ?5 WHERE ${here} AND deleted = 0 AND author = ?3`, textFrom(text), Date.now());
     } else if (flag(pinned)) {
-      done = await run(`UPDATE comments SET pinned = ?4 WHERE ${top} AND EXISTS (SELECT 1 FROM programs WHERE id = ?2 AND owner = ?3)`, +pinned);
+      done = await run(`UPDATE comments SET pinned = ?4 WHERE ${top} AND EXISTS (SELECT 1 FROM ${on}s WHERE id = ?2 AND ${owner} = ?3)`, +pinned);
     } else if (flag(locked)) {
-      done = await run(`UPDATE comments SET locked = ?4 WHERE ${top} AND EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?3)`, +locked);
+      done = await run(`UPDATE comments SET locked = ?4 WHERE ${top} AND ${develops("?2")}`, +locked);
     } else if (flag(muted)) {
       const inside = `SELECT ?3, id FROM comments WHERE ${here} AND parent IS NULL AND ${named}`;
       done = muted
@@ -68,7 +79,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
       done = await run(`INSERT INTO comment_votes (comment, person, vote) SELECT id, ?3, ?4 FROM comments WHERE ${here} AND deleted = 0 AND author <> ?3 AND ${named}
         ON CONFLICT DO UPDATE SET vote = excluded.vote`, vote);
     } else if (vote === 0) {
-      await run("DELETE FROM comment_votes WHERE comment = (SELECT id FROM comments WHERE id = ?1 AND program = ?2) AND person = ?3");
+      await run(`DELETE FROM comment_votes WHERE comment = (SELECT id FROM comments WHERE ${here}) AND person = ?3`);
       done = true;
     } else return void res.status(400).json({ error: "That request doesn't look right." });
 
@@ -77,11 +88,11 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   // one with replies leaves a gap, which goes away with its last reply
-  router.delete("/:program/comments/:id", async (req, res) => {
-    const { program, id } = req.params;
-    const clear = db.prepare("DELETE FROM comments WHERE program = ? AND deleted = 1 AND NOT EXISTS (SELECT 1 FROM comments r WHERE r.parent = comments.id)").bind(program);
+  router.delete("/:on/comments/:id", async (req, res) => {
+    const { id, on: where } = req.params;
+    const clear = db.prepare(`DELETE FROM comments WHERE ${on} = ? AND deleted = 1 AND NOT EXISTS (SELECT 1 FROM comments r WHERE r.parent = comments.id)`).bind(where);
     const [gone] = await db.batch([
-      db.prepare("UPDATE comments SET text = '', deleted = 1, pinned = 0 WHERE id = ? AND program = ? AND author = ? AND deleted = 0").bind(id, program, await userId(req) ?? ""),
+      db.prepare(`UPDATE comments SET text = '', deleted = 1, pinned = 0 WHERE id = ? AND ${on} = ? AND author = ? AND deleted = 0`).bind(id, where, await userId(req) ?? ""),
       clear, clear, // the second time gets the gap above it
     ]);
     if (!gone!.meta.changes) return void res.status(403).json({ error: "You can't delete that. It might be gone already." });
@@ -89,13 +100,13 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   // TODO: somewhere for moderators to read these
-  router.post("/:program/comments/:id/report", async (req, res) => {
-    const { program, id } = req.params, { reason, details = "" } = req.body ?? {};
-    if (typeof reason !== "string" || !reason || reason.length > 100 || typeof details !== "string" || details.length > 500) return void res.status(400).json({ error: "Pick what's wrong with it." });
+  router.post("/:on/comments/:id/report", async (req, res) => {
+    const said = reportFrom(req.body);
+    if (!said) return void res.status(400).json({ error: "Pick what's wrong with it." });
     const { meta } = await db.prepare(`
       INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, 'comment', CAST(c.id AS TEXT), ?4, ?5
-      FROM comments c JOIN people o ON o.id = ?3 WHERE c.id = ?1 AND c.program = ?2 AND c.deleted = 0 AND c.author <> ?3
-      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(id, program, await userId(req) ?? "", reason, details).run();
+      FROM comments c JOIN people o ON o.id = ?3 WHERE c.id = ?1 AND c.${on} = ?2 AND c.deleted = 0 AND c.author <> ?3
+      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(req.params.id, req.params.on, await userId(req) ?? "", said.reason, said.details).run();
     if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or it might be gone already." });
     res.json({});
   });

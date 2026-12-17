@@ -8,6 +8,7 @@ import { filesError, sameFiles } from "../src/client/editor/files.ts";
 import { merge } from "../src/client/program/merge.ts";
 import { comments } from "../src/server/routes/comments.ts";
 import { people } from "../src/server/routes/people.ts";
+import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
@@ -33,7 +34,7 @@ async function start() {
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" }), people(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who)).listen(0);
+  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -343,5 +344,50 @@ test("comments", async () => {
 
   for (let i = 0; i < 10; i++) await say("c", "spam");
   assert.equal((await say("c", "spam")).status, 429);
+  close();
+});
+
+test("posts", async () => {
+  const { call, db, close } = await start();
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id;
+  const write = (who: string, text: string, program?: string) => call("POST", "/posts", who, { text, program });
+  const change = async (who: string, id: number, body: object) => (await call("PATCH", "/posts/" + id, who, body)).status;
+  const list = async (who = "", query = "") => new Map<number, any>((await call("GET", "/posts" + query, who)).data.map((p: any) => [p.id, p]));
+
+  assert.deepEqual([(await write("", "hi")).status, (await write("nameless", "hi")).status, (await write("a", " ")).status, (await write("b", "mine now", program)).status], [401, 403, 400, 403]);
+  const id = (await write("a", " look ", program)).data.id, plain = (await write("b", "hello")).data.id;
+  const { text, by, programName, programBy, count } = (await list()).get(id);
+  assert.deepEqual([text, by, programName, programBy, count, (await list()).get(plain).program], ["look", "orbitkid", "x", "orbitkid", 0, null]);
+
+  assert.deepEqual([await change("a", id, { vote: 1 }), await change("", id, { vote: 1 }), await change("b", id, { vote: 1 }), await change("c", id, { vote: -1 })], [403, 403, 200, 200]);
+  const { up, down, vote } = (await list("b")).get(id);
+  assert.deepEqual([up, down, vote], [0, 1, 1]);
+  assert.deepEqual([await change("b", id, { text: "no" }), await change("a", id, { text: "edited" }), await change("b", id, { muted: true }), await change("b", id, { huh: 1 })], [403, 200, 200, 400]);
+  assert.deepEqual([(await list("b")).get(id).muted, (await list("a")).get(id).muted, (await list()).get(id).text], [1, 0, "edited"]);
+
+  // comments work the same, except nobody can lock them
+  const at = `/posts/${id}/comments`;
+  const said = (await call("POST", at, "b", { text: "nice" })).data.id, reply = await call("POST", at, "c", { text: "yeah", parent: said });
+  assert.equal(reply.status, 201);
+  const edit = async (who: string, body: object) => (await call("PATCH", `${at}/${said}`, who, body)).status;
+  assert.deepEqual([await edit("a", { pinned: true }), await edit("b", { pinned: true }), await edit("a", { locked: true }), await edit("c", { vote: 1 })], [200, 403, 403, 200]);
+  assert.equal((await call("POST", "/posts/999/comments", "b", { text: "lost" })).status, 403);
+  assert.equal((await call("PATCH", `/posts/${plain}/comments/${said}`, "c", { vote: 1 })).status, 403);
+  assert.deepEqual([(await call("GET", at)).data.length, (await call("GET", `/${program}/comments`)).data.length, (await list()).get(id).count], [2, 0, 2]);
+
+  // hidden and reported ones only show from a link
+  await change("c", id, { hidden: true });
+  assert.deepEqual([(await list("c")).has(id), (await list("b")).has(id), (await list("c", "?post=" + id)).has(id), (await list("c", "?comment=" + said)).get(id).linked], [false, true, true, 1]);
+  await change("c", id, { hidden: false });
+  const report = async (who: string) => (await call("POST", `/posts/${id}/report`, who, { reason: "Spam" })).status;
+  assert.deepEqual([(await list("c")).has(id), await report("a"), await report("c"), await report("c"), (await list("c")).has(id)], [true, 403, 200, 200, false]);
+
+  await call("DELETE", "/" + program, "a");
+  assert.equal((await list()).get(id).program, null);
+  const remove = async (who: string) => (await call("DELETE", "/posts/" + id, who)).status;
+  assert.deepEqual([await remove("b"), await remove("a"), await remove("a")], [403, 200, 403]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM comments").get()!.n, 0);
+  await write("b", "2"); await write("b", "3");
+  assert.equal((await write("b", "4")).status, 429);
   close();
 });

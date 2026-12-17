@@ -119,7 +119,7 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
   );
 }
 
-const tell = (error: string) => alert(error); // TODO: a nicer message
+export const tell = (error: string) => alert(error); // TODO: a nicer message
 
 type OneProps = {
   comment: Comment;
