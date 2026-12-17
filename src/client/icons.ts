@@ -1,0 +1,24 @@
+// Icons are from tabler/tabler-icons (MIT). Only the ones listed here get shipped
+export { default as chevron } from "@tabler/icons/outline/chevron-right.svg?raw";
+export { default as circleX } from "@tabler/icons/outline/circle-x.svg?raw";
+export { default as collapse } from "@tabler/icons/outline/copy-minus.svg?raw";
+export { default as css } from "@tabler/icons/outline/file-type-css.svg?raw";
+export { default as dots } from "@tabler/icons/outline/dots.svg?raw";
+export { default as file } from "@tabler/icons/outline/file.svg?raw";
+export { default as folder } from "@tabler/icons/outline/folder.svg?raw";
+export { default as folderOpen } from "@tabler/icons/outline/folder-open.svg?raw";
+export { default as html } from "@tabler/icons/outline/file-type-html.svg?raw";
+export { default as info } from "@tabler/icons/outline/info-circle.svg?raw";
+export { default as js } from "@tabler/icons/outline/file-type-js.svg?raw";
+export { default as json } from "@tabler/icons/outline/json.svg?raw";
+export { default as markdown } from "@tabler/icons/outline/markdown.svg?raw";
+export { default as maximize } from "@tabler/icons/outline/maximize.svg?raw";
+export { default as newFile } from "@tabler/icons/outline/file-plus.svg?raw";
+export { default as newFolder } from "@tabler/icons/outline/folder-plus.svg?raw";
+export { default as play } from "@tabler/icons/outline/player-play.svg?raw";
+export { default as program } from "@tabler/icons/outline/layout-sidebar-right.svg?raw";
+export { default as restart } from "@tabler/icons/outline/refresh.svg?raw";
+export { default as stop } from "@tabler/icons/outline/player-stop.svg?raw";
+export { default as terminal } from "@tabler/icons/outline/terminal-2.svg?raw";
+export { default as warning } from "@tabler/icons/outline/alert-triangle.svg?raw";
+export { default as x } from "@tabler/icons/outline/x.svg?raw";

@@ -1,0 +1,138 @@
+// File tree, open files, editor and the running program
+import type { EditorView } from "@codemirror/view";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import * as icons from "../icons.ts";
+import { createRunner } from "../runner.ts";
+import { build } from "./build.ts";
+import { Editor, type States } from "./Editor.tsx";
+import "./editor.css";
+import { add, isFolder, isIn, move, movePath, nameOf, remove, type Files } from "./files.ts";
+import { FileTree } from "./FileTree.tsx";
+import { FileIcon, Icon } from "./Icon.tsx";
+
+const panes = { files: "Files", code: "Editor", program: "Program" };
+type Pane = keyof typeof panes;
+
+export function CodeScreen({ name, start }: { name: string; start: Files }) {
+  const [files, setFiles] = useState(start);
+  const [tabs, setTabs] = useState(() => start.has("index.html") ? ["index.html"] : []);
+  const [active, setActive] = useState<string | undefined>(tabs[0]);
+  const [shown, setShown] = useState(() => localStorage.getItem("hide program") !== "yes");
+  const [pane, setPane] = useState<Pane>("code"); // phones only fit one at a time
+  const [sizes, setSizes] = useState({ files: 210, program: 440 });
+
+  const states = useRef<States>(new Map());
+  const view = useRef<EditorView>(null);
+  const box = useRef<HTMLElement>(null);
+  const runner = useRef<ReturnType<typeof createRunner>>(null);
+  const runNext = useRef(false);
+
+  useEffect(() => {
+    localStorage.setItem("hide program", shown ? "no" : "yes");
+    if (!shown) return;
+    const r = runner.current = createRunner(box.current!, { pane: true });
+    r.load(build(name, files));
+    if (runNext.current) r.run(false);
+    runNext.current = false;
+    return () => { r.destroy(); runner.current = null; };
+  }, [shown]);
+
+  // a running program restarts once you stop typing for a second
+  useEffect(() => {
+    const r = runner.current;
+    r?.load(build(name, files));
+    if (!r?.running) return;
+    const timer = setTimeout(() => r.running && r.run(false), 1000);
+    return () => clearTimeout(timer);
+  }, [files]);
+
+  const run = () => {
+    setPane("program");
+    if (runner.current) return runner.current.run(false);
+    runNext.current = true;
+    setShown(true);
+  };
+
+  const openFile = (path: string) => {
+    setTabs(old => old.includes(path) ? old : [...old, path]);
+    setActive(path);
+    setPane("code");
+  };
+  const keepTabs = (left: string[]) => {
+    setTabs(left);
+    if (active && !left.includes(active)) setActive(left[Math.min(tabs.indexOf(active), left.length - 1)]);
+  };
+  const closeTab = (path: string) => keepTabs(tabs.filter(t => t !== path));
+
+  const onAdd = (path: string) => {
+    setFiles(old => add(old, path));
+    if (isFolder(path)) return;
+    openFile(path);
+    setTimeout(() => view.current?.focus());
+  };
+  const onMove = (from: string, to: string) => {
+    setFiles(old => move(old, from, to));
+    setTabs(old => old.map(t => movePath(t, from, to)));
+    setActive(old => old && movePath(old, from, to));
+    states.current = new Map([...states.current].map(([p, s]) => [movePath(p, from, to), s]));
+  };
+  const onDelete = (path: string) => {
+    setFiles(old => remove(old, path));
+    keepTabs(tabs.filter(t => !isIn(t, path)));
+    for (const p of [...states.current.keys()]) if (isIn(p, path)) states.current.delete(p);
+  };
+
+  return (
+    <div className="code-screen" data-pane={pane} data-program={shown} style={{ "--files": sizes.files + "px", "--program": sizes.program + "px" }}>
+      <div className="panes">
+        {(Object.keys(panes) as Pane[]).map(p => (
+          <button key={p} className={"btn" + (p === pane ? " is-selected" : "")} aria-pressed={p === pane} onClick={() => { setPane(p); if (p === "program") setShown(true); }}>
+            <span>{panes[p]}</span>
+          </button>
+        ))}
+      </div>
+
+      <FileTree files={files} active={active} onOpen={openFile} onAdd={onAdd} onMove={onMove} onDelete={onDelete} />
+      <Split label="Resize files" size={sizes.files} onSize={files => setSizes(s => ({ ...s, files }))} />
+
+      <div className="work">
+        <div className="open-files">
+          <div className="open-list">
+            {tabs.map(path => (
+              <div key={path} className={"open-file" + (path === active ? " is-active" : "")} title={path} onAuxClick={e => e.button === 1 && closeTab(path)}>
+                <button aria-current={path === active || undefined} onClick={() => setActive(path)}><FileIcon path={path} />{nameOf(path)}</button>
+                <button aria-label={"Close " + nameOf(path)} onClick={() => closeTab(path)}><Icon svg={icons.x} /></button>
+              </div>
+            ))}
+          </div>
+          <button className={"btn btn-icon toggle" + (shown ? " is-selected" : "")} aria-pressed={shown} aria-label="Show program" title={shown ? "Hide program" : "Show program"} onClick={() => setShown(!shown)}>
+            <Icon svg={icons.program} />
+          </button>
+        </div>
+        {active
+          ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
+          : <p className="quiet none">Pick a file to start editing.</p>}
+      </div>
+
+      {shown && <Split label="Resize program" size={sizes.program} flip onSize={program => setSizes(s => ({ ...s, program }))} />}
+      {shown && <section ref={box} />}
+    </div>
+  );
+}
+
+function Split({ label, size, flip, onSize }: { label: string; size: number; flip?: boolean; onSize: (size: number) => void }) {
+  const from = useRef<{ x: number; size: number }>(undefined);
+  const grow = (start: number, by: number) => onSize(Math.round(Math.max(140, Math.min(start + (flip ? -by : by), innerWidth * .7))));
+  const onKey = (e: KeyboardEvent) => {
+    const way = { ArrowLeft: -20, ArrowRight: 20 }[e.key];
+    if (way) grow(size, way);
+  };
+  return (
+    <div
+      className="split" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label} aria-valuenow={size} onKeyDown={onKey}
+      onPointerDown={(e: PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, size }; }}
+      onPointerMove={e => from.current && grow(from.current.size, e.clientX - from.current.x)}
+      onLostPointerCapture={() => from.current = undefined}
+    />
+  );
+}

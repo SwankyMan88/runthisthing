@@ -129,4 +129,45 @@ const show = (who, page) => {
 
 side.onclose = sync;
 side.onclick = e => e.target === side && side.matches(":modal") && side.close();
-small.onchange = () => { side.close(); side.open = !small.matches; sync(); };
+small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };
+
+// name, creator and the button row on every program screen
+const programTop = (selected, name) => {
+  $("top").innerHTML = `
+  <div class="program-top">
+    <div class="program-name">
+      <h1 id="name">${name}</h1>
+      <p class="quiet">by <a href="#creator">pixelfern</a></p>
+    </div>
+    <div class="program-do">
+      <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>
+      <a class="btn btn-second" href="#fork"><span><svg aria-hidden="true"><use href="#git-fork"/></svg>Fork 18</span></a>
+      <button class="btn" id="share"><span><svg aria-hidden="true"><use href="#share"/></svg><span id="share-text">Share</span></span></button>
+      <button class="btn btn-icon" aria-label="Report" title="Report"><svg aria-hidden="true"><use href="#flag"/></svg></button>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Program">
+    ${[["Run", "run.html"], ["Code", "code.html"], ["Docs", "#docs", "", 1], ["Discussion", "#discussion", 24], ["Forks", "#forks", 18, 1], ["Developers", "#developers", 2, 1]]
+      .map(([tab, to, n, hide]) => `<a class="btn ${hide ? "no-phone" : ""} ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}"><span>${tab}${n ? ` <span class="quiet">${n}</span>` : ""}</span></a>`).join("")}
+    <details class="more phone" id="more-tabs">
+      <summary class="btn"><span>More<svg aria-hidden="true"><use href="#chevron-down"/></svg></span></summary>
+      <div>
+        <a class="btn" href="#docs"><span>Docs</span></a>
+        <a class="btn" href="#forks"><span>Forks <span class="quiet">18</span></span></a>
+        <a class="btn" href="#developers"><span>Developers <span class="quiet">2</span></span></a>
+      </div>
+    </details>
+  </nav>`;
+  $("like").onclick = e => {
+    const on = e.currentTarget.classList.toggle("is-selected");
+    e.currentTarget.ariaPressed = on;
+    $("likes").textContent = 342 + on;
+  };
+  $("share").onclick = async () => {
+    await navigator.clipboard.writeText(location.href);
+    $("share-text").textContent = "Copied";
+    setTimeout(() => $("share-text").textContent = "Share", 2000);
+  };
+  addEventListener("click", e => { if (!$("more-tabs").contains(e.target)) $("more-tabs").open = false; });
+};

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The Run screen with fake programs. Not part of the live site -->
+<!-- The Run screen with fake programs. Not part of the live site. Needs npm run dev -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -12,58 +12,9 @@
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main class="program">
-    <div class="program-top">
-      <div class="program-name">
-        <h1 id="name"></h1>
-        <p class="quiet">by <a href="#creator">pixelfern</a></p>
-      </div>
-      <div class="program-do">
-        <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>
-        <a class="btn btn-second" href="#fork"><span><svg aria-hidden="true"><use href="#git-fork"/></svg>Fork 18</span></a>
-        <button class="btn" id="share"><span><svg aria-hidden="true"><use href="#share"/></svg><span id="share-text">Share</span></span></button>
-        <button class="btn btn-icon" aria-label="Report" title="Report"><svg aria-hidden="true"><use href="#flag"/></svg></button>
-      </div>
-    </div>
-
-    <nav class="tabs" aria-label="Program">
-      <a class="btn is-selected" aria-current="page" href="#run"><span>Run</span></a>
-      <a class="btn" href="#code"><span>Code</span></a>
-      <a class="btn no-phone" href="#docs"><span>Docs</span></a>
-      <a class="btn" href="#discussion"><span>Discussion <span class="quiet">24</span></span></a>
-      <a class="btn no-phone" href="#forks"><span>Forks <span class="quiet">18</span></span></a>
-      <a class="btn no-phone" href="#developers"><span>Developers <span class="quiet">2</span></span></a>
-      <details class="more phone" id="more-tabs">
-        <summary class="btn"><span>More<svg aria-hidden="true"><use href="#chevron-down"/></svg></span></summary>
-        <div>
-          <a class="btn" href="#docs"><span>Docs</span></a>
-          <a class="btn" href="#forks"><span>Forks <span class="quiet">18</span></span></a>
-          <a class="btn" href="#developers"><span>Developers <span class="quiet">2</span></span></a>
-        </div>
-      </details>
-    </nav>
-
+    <div id="top"></div>
     <div class="run-area">
-    <section class="runner" id="runner" aria-label="Program window">
-      <div class="stage" id="stage">
-        <div class="screen" id="screen">
-          <div class="cover" id="cover">
-            <img id="thumb" alt="">
-            <button class="btn btn-main" id="play" aria-label="Run"><svg aria-hidden="true"><use href="#player-play"/></svg></button>
-          </div>
-        </div>
-      </div>
-      <div class="run-bar">
-        <button class="btn" id="stop" aria-label="Stop" disabled><span><svg aria-hidden="true"><use href="#player-stop"/></svg><span class="word">Stop</span></span></button>
-        <button class="btn" id="restart" aria-label="Restart" disabled><span><svg aria-hidden="true"><use href="#refresh"/></svg><span class="word">Restart</span></span></button>
-        <span class="gap"></span>
-        <button class="btn" id="console-button" title="Console" aria-expanded="false" aria-controls="console"><span><svg aria-hidden="true"><use href="#terminal-2"/></svg><span class="word">Console</span><span class="badge is-bad" id="errors" hidden></span></span></button>
-        <button class="btn btn-icon" id="full" aria-label="Fullscreen" title="Fullscreen"><svg aria-hidden="true"><use href="#maximize"/></svg></button>
-      </div>
-      <div class="console" id="console" hidden>
-        <div class="console-top"><span>Console</span><button class="btn" id="clear"><span>Clear</span></button></div>
-        <div class="console-lines" id="lines" role="log" tabindex="0" aria-label="Console messages"></div>
-      </div>
-    </section>
+    <section id="runner"></section>
     </div>
 
     <p class="quiet">Test programs, not part of the page:</p>
@@ -132,165 +83,23 @@
     <script>document.getElementById("c").getContext("2d").fillRect(20, 20, 100, 60);</script></template>
 
   <script src="shared.js"></script>
-  <script>
+  <script type="module">
+    import { createRunner } from "/src/client/runner.ts";
+
     show("user");
-
-    // runs inside the program. Sends us its console, and its size if it's only a canvas
-    const spy = "<script>" + `(() => {
-      const send = data => parent.postMessage(data, "*");
-      const text = a => {
-        try { return typeof a === "string" ? a : a instanceof Error ? String(a) : JSON.stringify(a) ?? String(a); }
-        catch { return String(a); }
-      };
-      const say = (type, ...a) => send({ type, text: a.map(text).join(" ") });
-      for (const type of ["log", "info", "warn", "error"]) {
-        const old = console[type];
-        console[type] = (...a) => { old(...a); say(type, ...a); };
-      }
-      addEventListener("error", e => say("error", e.message + " (line " + e.lineno + ")"));
-      addEventListener("unhandledrejection", e => say("error", e.reason));
-
-      let canvas;
-      const size = () => {
-        const { width, height } = canvas?.getBoundingClientRect() ?? {};
-        send({ type: "size", w: Math.ceil(width), h: Math.ceil(height) });
-      };
-      const watch = new ResizeObserver(size);
-      const look = () => {
-        const all = [...document.body.childNodes].filter(n => n.nodeType === 1 ? !n.matches("script, style, link, meta, title, template") : n.nodeType === 3 && n.data.trim());
-        const only = all.length === 1 && all[0].nodeName === "CANVAS" ? all[0] : null;
-        if (only === canvas) return;
-        watch.disconnect();
-        canvas = only;
-        document.documentElement.style.overflow = canvas ? "hidden" : "";
-        document.body.style.margin = canvas ? "0" : "";
-        if (canvas) { canvas.style.display = "block"; watch.observe(canvas); }
-        size();
-      };
-      addEventListener("DOMContentLoaded", () => {
-        look();
-        new MutationObserver(look).observe(document.body, { childList: true });
-      });
-    })()`.replace(/\n\s*/g, " ") + "<\/script>"; // one line, so line numbers in errors stay right
-
-    let frame, errors = 0;
-
-    const setErrors = n => {
-      errors = n;
-      $("errors").hidden = !n;
-      $("errors").textContent = n > 99 ? "99+" : n;
-      $("errors").ariaLabel = n + " errors";
-    };
-    const clear = () => { $("lines").replaceChildren(); setErrors(0); };
-
-    const stop = () => {
-      frame?.remove();
-      frame = null;
-      $("cover").hidden = false;
-      if (program) fit();
-      $("stop").disabled = $("restart").disabled = true;
-    };
-
-    let program;
-    const run = () => {
-      stop();
-      clear();
-      frame = document.createElement("iframe");
-      frame.sandbox = "allow-scripts";
-      frame.title = program.dataset.name;
-      frame.srcdoc = spy + program.innerHTML;
-      frame.onload = e => e.target.focus();
-      $("screen").append(frame);
-      $("stop").disabled = $("restart").disabled = false;
-    };
-
-    // no size means it's a normal page, so it fills the room. So does a canvas that's already exactly that big
-    const resize = ({ w, h }) => {
-      const was = [frame.offsetWidth, frame.offsetHeight];
-      ["width", "height"].forEach((side, i) => {
-        const n = [w, h][i];
-        if (!(n >= 0)) frame.style[side] = "";
-        else if (frame.style[side] || n !== was[i]) frame.style[side] = Math.min(n, 10000) + "px";
-      });
-      $("cover").hidden = true;
-      fit();
-    };
-
-    // phones and tablets shrink a canvas so all of it fits, computers scroll
-    const touch = matchMedia("(max-width: 640px), (pointer: coarse)");
-    const fit = () => {
-      const on = $("cover").hidden;
-      const w = on ? parseFloat(frame.style.width) : +program.dataset.w;
-      const h = on ? frame.offsetHeight : +program.dataset.h;
-      const full = document.fullscreenElement;
-      const room = full ? $("stage").clientHeight : parseFloat(getComputedStyle($("stage")).maxHeight);
-      const wide = full ? $("stage").clientWidth : $("runner").parentElement.clientWidth - 2;
-      const scale = touch.matches && w ? Math.min(1, wide / w, room / h) : 1;
-      $("screen").style = w ? `width: ${w * scale}px; height: ${h * scale}px` : "";
-      if (frame) frame.style.scale = scale;
-    };
-    onresize = document.onfullscreenchange = fit;
-
-    // saves room for the scrollbar so a tall canvas doesn't also scroll sideways
-    const tall = new ResizeObserver(() => $("stage").classList.toggle("is-tall", $("screen").offsetHeight > $("stage").offsetHeight));
-    tall.observe($("stage"));
-    tall.observe($("screen"));
-
-    const signs = { error: "circle-x", warn: "alert-triangle", info: "info-circle" };
-    onmessage = e => {
-      if (!frame || e.source !== frame.contentWindow) return;
-      const { type, text } = e.data ?? {};
-      if (type === "size") return resize(e.data);
-      if (!["log", "info", "warn", "error"].includes(type)) return;
-      const lines = $("lines");
-      const atEnd = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 10;
-      const p = document.createElement("p");
-      p.className = "is-" + type;
-      if (signs[type]) p.innerHTML = icon(signs[type]);
-      p.append(String(text).slice(0, 5000));
-      lines.append(p);
-      if (lines.children.length > 200) lines.firstChild.remove();
-      if (atEnd) lines.scrollTop = lines.scrollHeight;
-      if (type === "error") setErrors(errors + 1);
-    };
-
-    $("play").onclick = $("restart").onclick = run;
-    $("stop").onclick = () => { stop(); $("play").focus(); };
-    $("clear").onclick = clear;
-    $("console-button").onclick = e => {
-      $("console").hidden = !$("console").hidden;
-      e.currentTarget.ariaExpanded = !$("console").hidden;
-      $("lines").scrollTop = $("lines").scrollHeight;
-      fit();
-    };
-    $("full").hidden = !document.fullscreenEnabled;
-    $("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : $("runner").requestFullscreen();
+    programTop("Run", "Rock Dodge");
+    const runner = createRunner($("runner"));
 
     const games = [...document.querySelectorAll("template")];
     const open = i => {
-      stop();
-      clear();
-      program = games[i];
-      $("name").textContent = program.dataset.name;
-      fit();
-      $("thumb").hidden = i > 0;
-      $("thumb").src = programs[0].at(-1);
+      const { name, w, h } = games[i].dataset;
+      $("name").textContent = name;
+      runner.stop();
+      runner.load({ name, html: games[i].innerHTML, size: w && [+w, +h], thumb: i ? "" : programs[0].at(-1) });
     };
     $("try").innerHTML = games.map((g, i) => `<button class="btn ${i ? "" : "is-selected"}" value="${i}"><span>${g.dataset.name}</span></button>`).join("");
     pick($("try"), b => open(+b.value));
     open(0);
-
-    $("like").onclick = e => {
-      const on = e.currentTarget.classList.toggle("is-selected");
-      e.currentTarget.ariaPressed = on;
-      $("likes").textContent = 342 + on;
-    };
-    $("share").onclick = async () => {
-      await navigator.clipboard.writeText(location.href);
-      $("share-text").textContent = "Copied";
-      setTimeout(() => $("share-text").textContent = "Share", 2000);
-    };
-    addEventListener("click", e => { if (!$("more-tabs").contains(e.target)) $("more-tabs").open = false; });
   </script>
 </body>
 </html>
