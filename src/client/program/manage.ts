@@ -1,17 +1,6 @@
 // Forking, renaming, deleting and suggesting changes
 import { api } from "../account/account.ts";
-
-// fill puts people's words in, since they can't go in the html
-function ask(html: string, fill: (box: HTMLDialogElement) => void) {
-  const box = document.createElement("dialog");
-  box.className = "ask";
-  box.innerHTML = `<form method="dialog">${html}</form>`;
-  fill(box);
-  document.body.append(box);
-  box.showModal();
-  return new Promise<HTMLDialogElement | undefined>(done => box.onclose = () => { box.remove(); done(box.returnValue === "yes" ? box : undefined); });
-}
-const buttons = (word: string, kind: string) => `<button class="btn btn-second" formnovalidate value=""><span>Cancel</span></button><button class="btn ${kind}" value="yes"><span>${word}</span></button>`;
+import { ask, buttons, sure } from "./parts.ts";
 
 /** Gives back the name, or nothing if they cancel */
 export async function askName(label: string, start = "") {
@@ -40,7 +29,5 @@ export async function rename(id: string, name: string) {
   return to && to !== name ? { ...await api("/programs/" + id, { name: to }, "PATCH"), name: to } : undefined;
 }
 
-export async function remove(id: string, name: string) {
-  const sure = await ask(`<p class="ask-name">Delete <b></b>? Its comments go too, and you can't undo this. Forks other people made will stay.</p>${buttons("Delete", "btn-danger")}`, box => box.querySelector("b")!.textContent = name);
-  return sure && api("/programs/" + id, undefined, "DELETE");
-}
+export const remove = async (id: string, name: string) =>
+  await sure(`Delete ${name}? You can't undo this.`, "Delete") && api("/programs/" + id, undefined, "DELETE");

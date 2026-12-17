@@ -29,7 +29,7 @@ function fakeD1(db: DatabaseSync) {
 async function start() {
   const db = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
-  db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy')");
+  db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const server = express().use(programs(fakeD1(db), async req => req.get("who"))).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
@@ -145,6 +145,51 @@ test("suggest changes and accept them", async () => {
   assert.equal((await suggest("please")).status, 201);
   assert.equal((await call("DELETE", "/" + fork, "b")).status, 200);
   assert.deepEqual((await call("GET", `/${id}/suggestions`)).data.map((s: any) => [s.note, s.accepted]), [["again", 0], ["Better 3", 1]]);
+  close();
+});
+
+test("invite, join, remove and leave", async () => {
+  const { call, close } = await start();
+  const { id, updated } = (await call("POST", "/", "a", { name: "Space Dodge", files })).data;
+  const invite = (name: unknown, who = "a") => call("POST", `/${id}/developers`, who, { name });
+  const list = async (who = "a") => { const { people, invited } = (await call("GET", `/${id}/developers`, who)).data; return [people.map((p: any) => p.name), invited]; };
+  const save = (who: string, base: number) => call("PUT", `/${id}/files`, who, { base, files });
+
+  assert.equal((await invite("mossy", "b")).status, 403);
+  assert.equal((await invite("nobody")).status, 404);
+  assert.equal((await invite({})).status, 404);
+  assert.equal((await invite("orbitkid")).status, 409);
+  assert.equal((await invite("MOSSY")).status, 201);
+  assert.equal((await invite("mossy")).status, 201);
+  assert.deepEqual([await list(), await list("b")], [[["orbitkid"], ["mossy"]], [["orbitkid"], []]]);
+
+  // nobody's a developer until they say yes
+  assert.equal((await save("b", updated)).status, 403);
+  assert.equal((await call("POST", `/${id}/join`, "c", {})).status, 403);
+  const [asked] = (await call("GET", "/invites", "b")).data;
+  assert.deepEqual([asked.id, asked.name, asked.by], [id, "Space Dodge", "orbitkid"]);
+  assert.deepEqual([(await call("GET", `/${id}/developers`, "b")).data.invitedYou, (await call("GET", `/${id}/developers`, "c")).data.invitedYou], [true, false]);
+  assert.deepEqual((await call("GET", "/invites")).data, []);
+  assert.equal((await call("POST", `/${id}/join`, "b", {})).status, 200);
+  assert.deepEqual((await call("GET", "/invites", "b")).data, []);
+  const saved = await save("b", updated);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await list(), [["mossy", "orbitkid"], []]);
+
+  // developers can't invite, remove each other or the owner
+  assert.equal((await invite("newperson", "b")).status, 403);
+  assert.equal((await call("DELETE", `/${id}/developers/orbitkid`, "b")).status, 403);
+  assert.equal((await call("DELETE", `/${id}/developers/mossy`, "c")).status, 403);
+  assert.equal((await call("DELETE", `/${id}/developers/orbitkid`, "a")).status, 404);
+  assert.equal((await call("POST", `/${id}/leave`, "a", {})).status, 403);
+  assert.equal((await call("DELETE", "/" + id, "b")).status, 403);
+
+  assert.equal((await call("DELETE", `/${id}/developers/mossy`, "a")).status, 200);
+  assert.equal((await save("b", saved.data.updated)).status, 403);
+  await invite("mossy");
+  assert.equal((await call("POST", `/${id}/leave`, "b", {})).status, 200);
+  assert.equal((await call("POST", `/${id}/join`, "b", {})).status, 403);
+  assert.deepEqual(await list(), [["orbitkid"], []]);
   close();
 });
 

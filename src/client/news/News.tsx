@@ -20,6 +20,7 @@ export type Post = Item & {
   edited?: Date;
   muted?: boolean; // no notifications from this post
   hidden?: "hid" | "reported";
+  answer?: (yes: boolean) => Promise<string>; // an invite. Gives back what went wrong, if anything did
 };
 type Props = { user?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[] };
 
@@ -68,12 +69,11 @@ export function News({ user, bonds: old, programs, start }: Props) {
             </select>
           )}
         />
-      ) : <p><a href="#signin">Sign in</a> or <a href="#signup">sign up</a> to post and follow people.</p>}
-      {user && !following.length && all.length > 0 && <p className="quiet">Follow people to see their stuff here. Until then, this is what's popular.</p>}
+      ) : <p><a href="#signin">Sign in</a> or <a href="#signup">sign up</a> to post.</p>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did
-        ? <Activity key={p.id} {...p} />
+        ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
         : <One key={p.id} post={p} hash={hash} user={user} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={b => setBonds(all => ({ ...all, [p.by]: b }))} ask={what => setAsking({ what, post: p })} />)}
       {all.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
 
@@ -92,15 +92,35 @@ const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || p.comments.s
 
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
 
-const Activity = ({ by, did, program, where, text, at }: Post) => (
+const Activity = ({ by, did, program, where, text, at, answer, gone }: Post & { gone: () => void }) => (
   <div className="comment activity">
     <Avatar name={by} />
     <div className="comment-body">
       <a href={profileOf(by)}>{by}</a> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
+      {answer && <Answer answer={answer} gone={gone} />}
     </div>
   </div>
 );
+
+function Answer({ answer, gone }: { answer: NonNullable<Post["answer"]>; gone: () => void }) {
+  const [busy, setBusy] = useState<boolean>();
+  const [said, setSaid] = useState("");
+  const send = async (yes: boolean) => {
+    setBusy(yes);
+    const error = await answer(yes);
+    if (error || yes) setSaid(error || "Joined");
+    else gone();
+  };
+  if (said) return <p className="quiet" role="status">{said}</p>;
+  const loading = (yes: boolean) => busy === yes ? " is-loading" : "";
+  return (
+    <div className="program-do">
+      <button className={"btn btn-main can-load" + loading(true)} disabled={busy !== undefined} onClick={() => send(true)}><span>Join</span></button>
+      <button className={"btn btn-second can-load" + loading(false)} disabled={busy !== undefined} onClick={() => send(false)}><span>Decline</span></button>
+    </div>
+  );
+}
 
 type OneProps = {
   post: Post;

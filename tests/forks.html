@@ -44,7 +44,7 @@
       $("page").innerHTML = `
         ${from[version] ?? ""}
         ${all.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` :
-        `<p class="quiet">No forks yet. Fork it to make your own version.</p><a class="btn btn-main" href="#fork"><span>${icon("git-fork")}Fork</span></a>`}`;
+        `<p class="quiet">No forks yet.</p><a class="btn btn-main" href="#fork"><span>${icon("git-fork")}Fork</span></a>`}`;
       if (all.length) cardGrid($("sort"), $("forks"), all, { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12);
     };
     pick($("try"), b => open(b.value));

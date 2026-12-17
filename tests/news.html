@@ -27,6 +27,7 @@
 
   <script src="shared.js"></script>
   <script type="module">
+    import { api } from "/src/client/account/account.ts";
     import { openNews } from "/src/client/news/News.tsx";
 
     // fake posts, delete later
@@ -54,6 +55,7 @@
       post("8", "grumpy", 3, "this site is bad", 0, { down: 12 }),
       post("a1", "mossy", 1, "", 0, { did: "forked", program: hills }),
       post("a2", "pixelfern", 5, "", 0, { did: "made", program: program("Cloud maker with a really long name", "pixelfern", square(200)) }),
+      post("a10", "mossy", 0.2, "", 0, { did: "invited you to", toYou: true, program: program("Cat Dodge", "mossy", square(120)), answer: async () => "" }),
       post("a3", "mossy", 3, "", 0, { did: "followed you", toYou: true }),
       post("a5", "newperson", 1.5, "@orbitkid whoa, I never got that far", 0, { did: "replied to you on", toYou: true, where: { name: "Rock Dodge", url: "discussion.html#comment-c1" } }),
       post("a6", "pixelfern", 0.5, "It's just a circle lol", 0, { did: "replied to you on", toYou: true, where: { name: "pixelfern's post", url: "#comment-n4" } }),
@@ -62,6 +64,12 @@
       post("a4", "grumpy", 1, "", 0, { did: "forked", program: dodge }),
       ...Array.from({ length: 14 }, (_, i) => post("m" + i, i % 2 ? "mossy" : "newperson", 50 + i * 9, `Day ${14 - i} of making a game every day`, 14 - i)),
     ];
+    // real ones, if npm run server is on and you're signed in
+    const { data: invites } = await api("/programs/invites");
+    if (Array.isArray(invites)) for (const i of invites) posts.push(post("i" + i.id, i.by, 0, "", 0, {
+      at: new Date(i.created), did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: "", url: "program.html?" + i.id },
+      answer: async yes => (await api(`/programs/${i.id}/${yes ? "join" : "leave"}`, {})).error,
+    }));
     const bonds = { pixelfern: { you: 1, them: 0 }, mossy: { you: 1, them: 1 }, "Pixel Pals": { you: 1, them: 0 }, newperson: { you: 0, them: 1 } };
 
     let root;

@@ -39,11 +39,11 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that name." });
     const { results: programs } = await db.prepare(`
-      SELECT id, name, updated,
+      SELECT id, name, updated, (SELECT name FROM people WHERE id = p.owner) AS by,
         (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
         (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers
-      FROM programs p WHERE owner = ? ORDER BY updated DESC`).bind(who.id!).all();
+      FROM programs p WHERE id IN (SELECT program FROM developers WHERE person = ?) ORDER BY updated DESC`).bind(who.id!).all();
     delete who.id;
     res.json({ who, programs });
   });

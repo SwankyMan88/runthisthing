@@ -71,7 +71,7 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
     <div className="discussion">
       {user
         ? <CommentBox label="Write a comment" button="Comment" side={sorts} onSend={text => post(text)} />
-        : <div className="box-row"><p><a href="#signin">Sign in</a> or <a href="#signup">sign up</a> to join in.</p>{sorts}</div>}
+        : <div className="box-row"><p><a href="#signin">Sign in</a> or <a href="#signup">sign up</a> to comment.</p>{sorts}</div>}
 
       {!top.length && <p className="quiet">No comments yet.</p>}
       {top.map(c => <One key={c.id} comment={c} replies={repliesTo(c.id)} {...shared} />)}

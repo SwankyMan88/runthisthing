@@ -7,7 +7,7 @@ const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["
 // linked from index.html are swapped for data: addresses. Imports between js files won't work
 export function build(name: string, files: Files): Program {
   const names = new Map([["about:srcdoc", "index.html"]]);
-  const html = (files.get("index.html") ?? "<p>Add an index.html file to run this program.</p>")
+  const html = (files.get("index.html") ?? "<p>No index.html file.</p>")
     .replace(/\b(src|href)=(["'])(?:\.?\/)?([^"']+)\2/g, (all, attribute, quote, path) => {
       const text = files.get(path);
       if (text === undefined) return all;

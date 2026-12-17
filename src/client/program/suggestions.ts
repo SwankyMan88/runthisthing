@@ -10,17 +10,11 @@ import { languageFor } from "../editor/Editor.tsx";
 import "../editor/editor.css";
 import { isFolder, type Files } from "../editor/files.ts";
 import { merge } from "./merge.ts";
+import { button, link, make, send } from "./parts.ts";
 
 type Program = { id: string; updated: number; canSave: boolean; files: Record<string, string> };
 type Links = { suggestion: (n: number) => string; person: (name: string) => string; program: (id: string) => string; done: () => void };
 
-const make = (tag: string, className = "", text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
-const link = (text: string, href: string) => Object.assign(document.createElement("a"), { textContent: text, href });
-const button = (text: string, kind: string, onclick: () => void) => {
-  const b = Object.assign(document.createElement("button"), { className: "btn can-load " + kind, onclick });
-  b.append(make("span", "", text));
-  return b;
-};
 const state = (s: { closed: number | null; accepted: number }) => s.accepted ? "Accepted" : s.closed ? "Closed" : "Open";
 
 export async function listSuggestions(box: HTMLElement, id: string, to: Links) {
@@ -54,13 +48,11 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   problem.role = "alert";
   const buttons = make("div", "program-do"), clash = make("div"), diffs = make("div");
 
-  const send = async (b: HTMLButtonElement, call: () => ReturnType<typeof api>) => {
-    if (b.classList.contains("is-loading")) return;
-    b.classList.add("is-loading");
-    const { data, error } = await call();
-    b.classList.remove("is-loading");
-    problem.textContent = data.updated ? "The program changed while you were looking. Reload to see this with the newest code." : error;
-    if (!error) to.done();
+  const answer = async (b: HTMLElement, call: () => ReturnType<typeof api>) => {
+    const done = await send(b, call);
+    if (!done) return;
+    problem.textContent = done.data.updated ? "The program changed. Reload to see the newest code." : done.error;
+    if (!done.error) to.done();
   };
 
   const { clashes } = merge(base, now, theirs, "theirs");
@@ -69,9 +61,9 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
     files = merge(base, now, theirs, keep).files;
     showDiffs(diffs, now, files);
   };
-  const accept = button("Accept", "btn-main", () => send(accept, () =>
+  const accept = button("Accept", "btn-main", () => answer(accept, () =>
     api(`/programs/${program.id}/files`, { base: program.updated, files: Object.fromEntries(files), suggestion: s.id, seen: s.updated }, "PUT")));
-  const close = button(program.canSave ? "Decline" : "Take it back", "btn-second", () => send(close, () => api(at + "/close", {})));
+  const close = button(program.canSave ? "Decline" : "Take it back", "btn-second", () => answer(close, () => api(at + "/close", {})));
   if (program.canSave) buttons.append(accept);
   if (program.canSave || s.isMine) buttons.append(close);
 

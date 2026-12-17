@@ -35,7 +35,7 @@ export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onRep
           {reasons.map(r => <label key={r}><input type="radio" name="reason" value={r} required />{r}</label>)}
         </fieldset>
         <label>Anything else we should know? <textarea name="details" rows={2} maxLength={500} /></label>
-        <p className="quiet">A moderator will look at it. {by} won't be told it was you.</p>
+        <p className="quiet">{by} won't be told it was you.</p>
         <button className="btn btn-second" formNoValidate><span>Cancel</span></button>
         <button className="btn btn-danger" data-send="yes"><span>Report</span></button>
       </form>

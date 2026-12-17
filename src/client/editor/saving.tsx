@@ -114,9 +114,9 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
       {newer ? (
         <p className="save-note" role="alert">A newer version was saved after you opened this. <button className="link" onClick={throwAway}>Open the newer one</button> <button className="link" onClick={() => save(newer)}>Save mine over it</button></p>
       ) : error ? (
-        <p className="save-note" role="alert">{error === "no account" ? <><a href={start.signUp}>Sign in</a> to save. Your code will still be here.</> : error}</p>
+        <p className="save-note" role="alert">{error === "no account" ? <><a href={start.signUp}>Sign in</a> to save.</> : error}</p>
       ) : restored && changed && (
-        <p className="save-note">{start.id ? "These are changes you haven't saved." : "This is what you were working on."} <button className="link" onClick={throwAway}>{start.id ? "Go back to the saved version" : "Start over"}</button></p>
+        <p className="save-note">Unsaved changes. <button className="link" onClick={throwAway}>{start.id ? "Go back to the saved version" : "Start over"}</button></p>
       )}
     </>,
   };

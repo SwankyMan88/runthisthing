@@ -16,7 +16,7 @@ export async function api(path: string, body?: object, method = body ? "POST" : 
 
 const field = (label: string, input: string) => `<label>${label} <input ${input} required></label>`;
 const email = field("Email", 'name="email" type="email" autocomplete="email"');
-const newPassword = field("Password", 'name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128"') + `<p class="quiet">At least 8 characters.</p>`;
+const newPassword = field("Password (at least 8 characters)", 'name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128"');
 const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i).toLocaleString("en", { month: "long" }));
 
 type Step = { title: string; inside: string; button?: string; links?: [string, () => void][]; send?: (get: (key: string) => string) => Promise<string | void> | string | void };
@@ -48,7 +48,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     inside: `<p>When were you born?</p><div class="account-row">
       <label>Month <select name="month" required><option value="">Month</option>${months.map((m, i) => `<option value="${`${i + 1}`.padStart(2, "0")}">${m}</option>`).join("")}</select></label>
       ${field("Year", 'name="year" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" title="4 numbers, like 2001" autocomplete="off"')}</div>
-      <p class="quiet">We don't save this or show it to anyone.</p>`,
+      <p class="quiet">We don't save this.</p>`,
     button: "Next",
     links: [["I already have an account", signIn]],
     send(get) {
@@ -61,12 +61,12 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const tooYoung = () => show({
     title: "You can't make an account right now",
-    inside: "<p>You can still look around and run any program you want.</p>",
+    inside: "",
   });
 
   const signUpEmail = () => show({
     title: "Sign up",
-    inside: email + newPassword + `<p class="quiet">Your email stays private.</p>`,
+    inside: email + newPassword,
     button: "Sign up",
     links: [["I already have an account", signIn]],
     async send(get) {
@@ -80,7 +80,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const checkEmail = (to: string) => {
     show({
       title: "Check your email",
-      inside: `<p>We sent a link to <b></b>. Open it to finish signing up.</p><p class="quiet">Nothing there? Look in your spam folder.</p>`,
+      inside: `<p>We sent a link to <b></b>.</p>`,
       button: "Send it again",
       links: [["Use a different email", signUp]],
       async send() {
@@ -111,13 +111,13 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     async send(get) {
       const { error } = await api("/auth/request-password-reset", { email: get("email"), redirectTo: here + "?reset" });
       if (error) return error;
-      show({ title: "Check your email", inside: "<p>If that email has an account, we sent it a link to pick a new password.</p>", links: [["Back to sign in", signIn]] });
+      show({ title: "Check your email", inside: "<p>If that email has an account, we sent it a link.</p>", links: [["Back to sign in", signIn]] });
     },
   });
 
   const reset = (token: string) => show({
     title: "Pick a new password",
-    inside: newPassword + `<p class="quiet">This signs you out everywhere else.</p>`,
+    inside: newPassword,
     button: "Save",
     async send(get) {
       const { error } = await api("/auth/reset-password", { token, newPassword: get("password") });
@@ -130,7 +130,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const pickName = () => show({
     title: "Pick a name",
     inside: field("Name", 'name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*" title="Letters, numbers, - and _" autocomplete="off" autocapitalize="none" spellcheck="false"')
-      + `<p class="quiet">Everyone can see this, so don't use your real name. You can change it later.</p>`,
+      + `<p class="quiet">Don't use your real name.</p>`,
     button: "Done",
     async send(get) {
       const { error } = await api("/me", { name: get("name") }, "PUT");
@@ -140,7 +140,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const oldLink = () => show({
     title: "That link doesn't work anymore",
-    inside: "<p>It might be more than an hour old, or already used.</p>",
+    inside: "",
     links: [["Sign in to get a new one", signIn], ["I forgot my password", forgot]],
   });
 

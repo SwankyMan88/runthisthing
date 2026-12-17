@@ -375,8 +375,18 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
 /* one person per line */
 .people { margin: 0 -8px; padding: 0; list-style: none; }
-.people .btn { grid-template-columns: minmax(0, 1fr); width: 100%; min-height: 48px; padding: 0 8px; }
-.people .btn > span { justify-content: start; width: 100%; gap: 10px; }
+.people li { display: flex; align-items: center; gap: 4px; }
+.people button.btn { flex: none; }
+.developers-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.developers-top p { margin: 0; overflow-wrap: anywhere; }
+.developers-top p a { color: inherit; }
+.developers-top > p { margin-left: auto; }
+.invite { display: flex; flex: 1; gap: 8px; min-width: min(280px, 100%); max-width: 400px; }
+.invite input { flex: 1; box-sizing: border-box; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }
+.invite input:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+.invited { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.people a.btn { grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; min-height: 48px; padding: 0 8px; }
+.people a.btn > span { justify-content: start; width: 100%; gap: 10px; }
 .people .avatar { display: grid; flex: none; place-items: center; }
 .people .quiet { flex: none; }
 .people .quiet:last-child { margin-left: auto; }
@@ -484,6 +494,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .activity .doc { margin-top: 4px; padding-left: 10px; border-left: 3px solid var(--press); }
 .activity .comment-body > a { color: inherit; font-weight: 600; text-decoration: none; }
 .activity .comment-body > a:is(:hover, .where) { text-decoration: underline; }
+.activity :is(.program-do, p[role="status"]) { margin: 6px 0 0; }
 .activity .tiny-thumb { display: inline-grid; margin: 0 6px 0 2px; border-radius: 4px; vertical-align: middle; }
 .thread[hidden] { display: none; }
 .box-do select { max-width: 160px; padding: 0 8px; text-overflow: ellipsis; }
@@ -521,10 +532,9 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .ask legend { margin-bottom: 8px; font-weight: 600; }
 .ask fieldset label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .ask input { accent-color: var(--main); }
-.ask form:has(fieldset) { flex-wrap: wrap; }
-.ask form:has(fieldset) > :not(.btn) { flex: 1 0 100%; box-sizing: border-box; }
-.ask form:has(.ask-name) { flex-wrap: wrap; }
-.ask-name { flex: 1 0 100%; margin-bottom: 8px; }
+.ask form { flex-wrap: wrap; }
+.ask form > :not(.btn) { flex: 1 0 100%; box-sizing: border-box; }
+.ask-name { margin-bottom: 8px; }
 .ask textarea { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }
 
 /* only icons when the words don't fit */

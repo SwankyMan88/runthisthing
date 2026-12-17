@@ -126,7 +126,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
         {saving.note}
         {active
           ? <Editor path={active} text={files.get(active) ?? ""} states={states.current} view={view} onRun={run} onChange={(path, text) => setFiles(old => new Map(old).set(path, text))} />
-          : <p className="quiet none">Pick a file to start editing.</p>}
+          : <p className="quiet none">No file open.</p>}
       </div>
 
       {shown && <Split label="Resize program" size={sizes.program} flip onSize={program => setSizes(s => ({ ...s, program }))} />}

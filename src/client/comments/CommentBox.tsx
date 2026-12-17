@@ -123,7 +123,7 @@ export function CommentBox({ label, button, start = "", side, tools, above, onSe
         {panel === "Preview" && (
           <div className="box-panel">
             {above}
-            {text.trim() ? <div className="doc" dangerouslySetInnerHTML={{ __html: format(text) }} /> : <p className="quiet">Write something to see it here.</p>}
+            {text.trim() ? <div className="doc" dangerouslySetInnerHTML={{ __html: format(text) }} /> : <p className="quiet">Nothing to preview.</p>}
           </div>
         )}
       </>}

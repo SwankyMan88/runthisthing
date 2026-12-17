@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Real programs: ?new, ?id, ?id&code, ?id&docs, ?id&forks and ?id&suggestions. Needs npm run dev and npm run server -->
+<!-- Real programs: ?new, ?id, ?id&code, ?id&docs, ?id&forks, ?id&suggestions and ?id&developers. Needs npm run dev and npm run server -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -40,8 +40,8 @@
       else {
         const { listDocs, showDocs } = await import("/src/client/docs.ts");
         document.title = p.name;
-        const tabs = ["Run", "Code", ...(listDocs(Object.keys(p.files)).length ? ["Docs"] : []), "Forks", ...(p.everSuggested ? ["Suggestions"] : [])];
-        programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t), counts: { Forks: p.forks, Suggestions: p.suggestions }, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
+        const tabs = ["Run", "Code", ...(listDocs(Object.keys(p.files)).length ? ["Docs"] : []), "Forks", ...(p.everSuggested ? ["Suggestions"] : []), "Developers"];
+        programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t), counts: { Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
         const tell = error => error && alert(error); // TODO: a nicer message
         const forkIt = async () => {
           const changed = !p.canSave && document.querySelector(".save:enabled");
@@ -67,6 +67,7 @@
           };
         }
 
+        const to = { suggestion: n => address(id, "Suggestions") + "&" + n, person: name => "me.html?" + name, program: id => address(id, "Run"), done: () => location.reload() };
         if (tab === "code") await code(p.name, p.files, { id, updated: p.updated, canSave: p.canSave });
         else if (tab === "docs") {
           $("screen").className = "under-tabs";
@@ -76,14 +77,17 @@
           $("screen").className = "under-tabs";
           $("screen").innerHTML = `
             ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by <a href="me.html?${p.fromBy}">${p.fromBy}</a></p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
-            ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="quiet">No forks yet. Fork it to make your own version.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
+            ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="quiet">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
           if (forks.length) cardGrid($("sort"), $("forks"), forks.map(f => [f.name, f.by, f.likes, f.forks, f.developers, "", f.id]), { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12);
           else $("first-fork").onclick = forkIt;
         } else if (tab === "suggestions") {
           const { listSuggestions, openSuggestion } = await import("/src/client/program/suggestions.ts");
           $("screen").className = "under-tabs";
-          const to = { suggestion: n => address(id, "Suggestions") + "&" + n, person: name => "me.html?" + name, program: id => address(id, "Run"), done: () => location.reload() };
           await (n ? openSuggestion($("screen"), p, n, to) : listSuggestions($("screen"), id, to));
+        } else if (tab === "developers") {
+          $("screen").className = "under-tabs";
+          const { openDevelopers } = await import("/src/client/program/developers.ts");
+          await openDevelopers($("screen"), p, me.name, to);
         } else {
           const [{ createRunner }, { build }] = await Promise.all([import("/src/client/runner.ts"), import("/src/client/editor/build.ts")]);
           $("screen").className = "run-area";

@@ -35,7 +35,7 @@
     else openProfile($("profile"), {
       user: me.name,
       who: { ...data.who, joined: new Date(data.who.joined) },
-      programs: data.programs.map(p => ({ ...p, by: data.who.name, img: "", url: "program.html?" + p.id, at: new Date(p.updated) })),
+      programs: data.programs.map(p => ({ ...p, img: "", url: "program.html?" + p.id, at: new Date(p.updated) })),
       people: [], lists: { friends: [], followers: [], following: [] }, bonds: {},
       save: async ({ name, bio }) => (await api("/me", { name, bio }, "PUT")).error,
     });

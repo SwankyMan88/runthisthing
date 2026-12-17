@@ -150,7 +150,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
     {asking === "report" && <Ask what="report" thing="profile" by={who.name} reasons={reasons} onClose={() => setAsking(undefined)} onReport={() => setHidden("reported")} />}
     {asking === "block" && (
       <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={() => setAsking(undefined)}>
-        <p id="ask">Block {who.name}? You won't see each other's posts or comments, and you'll stop following each other. They won't be told.</p>
+        <p id="ask">Block {who.name}?</p>
         <form method="dialog">
           <button className="btn btn-second"><span>Cancel</span></button>
           <button className="btn btn-danger" onClick={() => { setBond(start.name, strangers); setHidden("blocked"); }}><span>Block</span></button>
@@ -194,12 +194,10 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
   return (
     <dialog className="ask edit-profile" ref={showModal} aria-label="Edit your profile" onClose={onClose}>
       <form method="dialog" onSubmit={save}>
-        {choose("img", "Picture")}
-        {choose("banner", "Banner")}
-        <p className="quiet">{images.length ? "These are the thumbnails from your programs." : "Make a program, and you can use its thumbnail here."}</p>
+        {images.length > 0 && <>{choose("img", "Picture")}{choose("banner", "Banner")}</>}
         <label>Name <input name="name" defaultValue={who.name} required minLength={2} maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" title="Letters, numbers, - and _" autoComplete="off" /></label>
         <label>Bio <textarea name="bio" rows={3} maxLength={200} defaultValue={who.bio} /></label>
-        <p className="quiet">Everyone can see this, so leave out your real name, school and where you live.</p>
+        <p className="quiet">Don't share your real name, school or where you live.</p>
         {error && <p className="account-error" role="alert">{error}</p>}
         <button className="btn btn-second" formNoValidate><span>Cancel</span></button>
         <button className="btn btn-main" data-send="yes"><span>Save</span></button>

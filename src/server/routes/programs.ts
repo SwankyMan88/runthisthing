@@ -1,4 +1,4 @@
-// Making, opening, saving and forking programs, and suggesting changes to them
+// Making, opening, saving and forking programs, suggesting changes to them, and who their developers are
 import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type Request } from "express";
@@ -46,6 +46,12 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.status(201).json({ id, updated: now });
   });
 
+  router.get("/invites", async (req, res) => {
+    const { results } = await db.prepare("SELECT p.id, p.name, i.created, o.name AS by FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC")
+      .bind(await userId(req) ?? "").all();
+    res.json(results);
+  });
+
   router.get("/:id", async (req, res) => {
     const { id } = req.params;
     const program = await db.prepare(`
@@ -53,7 +59,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy,
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
-        (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested
+        (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
+        (SELECT count(*) FROM developers WHERE program = p.id) AS developers
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from LEFT JOIN people fo ON fo.id = f.owner
       WHERE p.id = ?`).bind(id).first<{ owner?: string }>();
     if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
@@ -161,6 +168,61 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       UPDATE suggestions SET closed = ?1, files = '' WHERE program = ?2 AND id = ?3 AND closed IS NULL
         AND (person = ?4 OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?4))`).bind(Date.now(), req.params.id, req.params.n, await userId(req) ?? "").run();
     if (!meta.changes) return void res.status(403).json({ error: "It's already closed, or you can't close it." });
+    res.json({});
+  });
+
+  // newest change first. Only the owner sees who's invited
+  router.get("/:id/developers", async (req, res) => {
+    const me = await userId(req) ?? "";
+    const [people, invited, you] = await Promise.all([
+      db.prepare("SELECT o.name, o.id = p.owner AS isOwner, d.updated FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ? ORDER BY d.updated DESC, o.name").bind(req.params.id).all(),
+      db.prepare("SELECT o.name FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ? AND p.owner = ? ORDER BY i.created").bind(req.params.id, me).all<{ name: string }>(),
+      db.prepare("SELECT 1 FROM invites WHERE program = ? AND person = ?").bind(req.params.id, me).first(),
+    ]);
+    res.json({ people: people.results, invited: invited.results.map(i => i.name), invitedYou: !!you });
+  });
+
+  // TODO: not if they blocked you, once blocking is saved
+  router.post("/:id/developers", async (req, res) => {
+    const { id } = req.params;
+    if (!await db.prepare("SELECT 1 FROM programs WHERE id = ? AND owner = ?").bind(id, await userId(req) ?? "").first()) return void res.status(403).json({ error: "Only the owner can invite people." });
+    const name = typeof req.body?.name === "string" ? req.body.name : "";
+    const who = await db.prepare(`
+      SELECT id, EXISTS (SELECT 1 FROM developers WHERE program = ?1 AND person = people.id) AS already,
+        (SELECT count(*) FROM developers WHERE program = ?1) + (SELECT count(*) FROM invites WHERE program = ?1) AS total
+      FROM people WHERE name = ?2`).bind(id, name).first<{ id: string; already: number; total: number }>();
+    if (!who) return void res.status(404).json({ error: "Nobody has that name." });
+    if (who.already) return void res.status(409).json({ error: "They're already a developer." });
+    if (who.total >= 50) return void res.status(400).json({ error: "A program can have 50 developers." });
+    await db.prepare("INSERT INTO invites (program, person, created) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(id, who.id, Date.now()).run();
+    res.status(201).json({});
+  });
+
+  router.post("/:id/join", async (req, res) => {
+    const { id } = req.params, person = await userId(req) ?? "";
+    const [joined] = await db.batch([
+      db.prepare("INSERT INTO developers (program, person) SELECT program, person FROM invites WHERE program = ? AND person = ? ON CONFLICT DO NOTHING").bind(id, person),
+      db.prepare("DELETE FROM invites WHERE program = ? AND person = ?").bind(id, person),
+    ]);
+    if (!joined!.meta.changes) return void res.status(403).json({ error: "That invite was canceled." });
+    res.json({});
+  });
+
+  // the owner can take anyone off, and anyone can leave or turn down an invite. The owner always stays
+  const takeOff = async (program: string, person: string) => {
+    const done = await db.batch(["developers", "invites"].map(table =>
+      db.prepare(`DELETE FROM ${table} WHERE program = ?1 AND person = ?2 AND person <> (SELECT owner FROM programs WHERE id = ?1)`).bind(program, person)));
+    return done.some(d => d.meta.changes);
+  };
+  router.post("/:id/leave", async (req, res) => {
+    if (!await takeOff(req.params.id, await userId(req) ?? "")) return void res.status(403).json({ error: "You aren't a developer here." });
+    res.json({});
+  });
+  router.delete("/:id/developers/:name", async (req, res) => {
+    const { id, name } = req.params;
+    const who = await db.prepare("SELECT o.id, p.owner FROM people o, programs p WHERE o.name = ? AND p.id = ?").bind(name, id).first<{ id: string; owner: string }>();
+    if (!who || who.owner !== await userId(req)) return void res.status(403).json({ error: "Only the owner can do that." });
+    if (!await takeOff(id, who.id)) return void res.status(404).json({ error: "They aren't a developer here." });
     res.json({});
   });
 

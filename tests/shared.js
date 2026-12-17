@@ -130,7 +130,7 @@ const sidebar = (programs, page) => `<div>
     }).join("")}
   </nav>
   <hr>
-  ${!programs ? `<p class="quiet">Sign up to save your programs.</p><a class="btn btn-main" href="account.html?up"><span>Sign up</span></a>` : `
+  ${!programs ? `<a class="btn btn-main" href="account.html?up"><span>Sign up</span></a>` : `
   <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="program.html?new" aria-label="New program">${icon("plus")}</a></div>
   ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
   <ul id="mine"></ul>
@@ -171,7 +171,7 @@ const show = (who, page) => {
       ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#player-play"/></svg>`}<span class="cut">${name}</span></span></a></li>`).join("");
     $("more").hidden = found.length <= max;
     $("none").hidden = found.length > 0;
-    $("none").textContent = programs.length ? "Nothing found." : "Programs you make will show up here.";
+    $("none").textContent = programs.length ? "Nothing found." : "No programs yet.";
   };
   $("more").onclick = () => { max += 5; list(); };
   if ($("find")) $("find").oninput = () => { max = 5; list(); };
