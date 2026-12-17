@@ -31,7 +31,15 @@ export const makeAuth = ({ database, site, secret, send, later }: Setup) => {
       sendOnSignUp: true,
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
-      sendVerificationEmail: ({ user, url }) => mail(user.email, "Confirm your email", `Finish signing up for RunThisThing here:\n${url}\n\nIf this wasn't you, ignore it.`),
+      sendVerificationEmail: ({ user, url }) => mail(user.email, "Confirm your email", `Confirm your email for RunThisThing here:\n${url}\n\nIf this wasn't you, ignore it.`),
+    },
+    // a new email has to be okayed from the old one first, then confirmed from the new one
+    user: {
+      changeEmail: {
+        enabled: true,
+        sendChangeEmailConfirmation: ({ user, newEmail, url }) => mail(user.email, "Change your email?", `Someone asked to change your RunThisThing email to ${newEmail}. To let them, open this:\n${url}\n\nIf it wasn't you, ignore it and change your password.`),
+      },
+      deleteUser: { enabled: true },
     },
     account: { accountLinking: { disableImplicitLinking: true } }, // a matching email isn't proof it's the same person
     session: { expiresIn: 30 * 86400 },

@@ -706,6 +706,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .account p { overflow-wrap: anywhere; }
 .account-error { font-weight: 600; }
 .account-error:empty { display: none; }
+.settings .account { margin: 0 0 32px; }
+.settings .account h2 { font-size: 18px; }
 
 /* phones on their side. There's almost no height, so the name and tabs share a line */
 @media (max-height: 479px) {

@@ -83,3 +83,24 @@ test("other sites can't use it, and guessing gets stopped", async () => {
   for (let i = 0; i < 22; i++) tries.push((await call("/sign-in/email", someone)).status);
   assert.equal(tries.at(-1), 429);
 });
+
+test("changing your email and deleting your account", async () => {
+  const { mail, call, database } = start();
+  await call("/sign-up/email", someone);
+  const cookie = (await call(mail[0]!.link)).headers.get("set-cookie")!.split(";")[0]!;
+  const as = (path: string, body?: object) => call(path, body, { cookie });
+
+  assert.equal((await as("/change-email", { newEmail: "new@example.com", callbackURL: "/" })).status, 200);
+  assert.deepEqual([mail.at(-1)!.to, mail.at(-1)!.subject], [someone.email, "Change your email?"]);
+  await call(mail.at(-1)!.link);
+  assert.deepEqual([mail.at(-1)!.to, mail.at(-1)!.subject], ["new@example.com", "Confirm your email"]);
+  assert.equal(database.prepare('SELECT email FROM "user"').get()!.email, someone.email); // not until the new one is confirmed
+  await call(mail.at(-1)!.link);
+  assert.equal(database.prepare('SELECT email FROM "user"').get()!.email, "new@example.com");
+
+  const id = database.prepare('SELECT id FROM "user"').get()!.id as string;
+  database.prepare("INSERT INTO people (id, name) VALUES (?, 'kid')").run(id);
+  assert.equal((await as("/delete-user", { password: "wrong horse" })).status, 400);
+  assert.equal((await as("/delete-user", { password: someone.password })).status, 200);
+  assert.deepEqual([database.prepare('SELECT count(*) AS n FROM "user"').get()!.n, database.prepare("SELECT count(*) AS n FROM people").get()!.n], [0, 0]);
+});

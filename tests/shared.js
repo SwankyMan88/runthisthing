@@ -63,7 +63,7 @@ const header = user => `<header class="header">
       <div>
         <a class="btn" href="${user.real ? "me" : "profile"}.html"><span>${icon("user")}<span class="cut">${esc(user.name)}</span></span></a>
         <a class="btn" href="#"><span>${icon("users-group")}Teams</span></a>
-        <a class="btn" href="#"><span>${icon("settings")}Settings</span></a>
+        <a class="btn" href="settings.html"><span>${icon("settings")}Settings</span></a>
         ${user.moderator ? `<a class="btn" href="reports.html"><span>${icon("shield")}Reports</span></a>` : ""}
         <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>
       </div>
@@ -233,7 +233,7 @@ const note = n => {
   return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
 };
 
-// TODO: Teams and Settings pages
+// TODO: a Teams page
 const menus = ["you", "notes"];
 addEventListener("click", e => menus.forEach(m => { if ($(m) && !$(m).contains(e.target)) $(m).open = false; }));
 addEventListener("keydown", e => menus.forEach(m => { if (e.key === "Escape" && $(m)?.open) { $(m).open = false; $(m).firstElementChild.focus(); } }));
