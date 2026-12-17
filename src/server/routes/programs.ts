@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type Request } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
+import { reportFrom } from "./comments.ts";
 
 const biggest = 1_000_000;
 
@@ -92,14 +93,15 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       WHERE p.id = ?`).bind(id).first<{ owner?: string }>();
     if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     const person = await userId(req);
-    const [files, developer, liked] = await Promise.all([
+    const [files, developer, liked, reported] = await Promise.all([
       db.prepare("SELECT path, text FROM files WHERE program = ?").bind(id).all<{ path: string; text: string }>(),
       canSave(id, person),
       db.prepare("SELECT 1 FROM likes WHERE program = ? AND person = ?").bind(id, person ?? "").first(),
+      db.prepare("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND person = ?").bind(id, person ?? "").first(),
     ]);
     const isOwner = program.owner === person;
     delete program.owner;
-    res.json({ ...program, isOwner, canSave: !!developer, liked: !!liked, files: Object.fromEntries(files.results.map(f => [f.path, f.text])) });
+    res.json({ ...program, isOwner, canSave: !!developer, liked: !!liked, reported: !!reported, files: Object.fromEntries(files.results.map(f => [f.path, f.text])) });
   });
 
   router.get("/:id/thumb", async (req, res) => {
@@ -118,6 +120,18 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
   router.delete("/:id/like", async (req, res) => {
     await db.prepare("DELETE FROM likes WHERE program = ? AND person = ?").bind(req.params.id, await userId(req) ?? "").run();
+    res.json({});
+  });
+
+  // TODO: somewhere for moderators to read these
+  router.post("/:id/report", async (req, res) => {
+    const said = reportFrom(req.body);
+    if (!said) return void res.status(400).json({ error: "Pick what's wrong with it." });
+    const { meta } = await db.prepare(`
+      INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, 'program', p.id, ?3, ?4
+      FROM programs p JOIN people o ON o.id = ?2 WHERE p.id = ?1 AND NOT EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?2)
+      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(req.params.id, await userId(req) ?? "", said.reason, said.details).run();
+    if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or it might be gone already." });
     res.json({});
   });
 

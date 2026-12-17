@@ -462,3 +462,20 @@ test("blocking", async () => {
   assert.deepEqual([await follow("b", "orbitkid"), (await call("GET", "/people/mossy", "a")).data.blocked], [200, false]);
   close();
 });
+
+test("reporting programs and people", async () => {
+  const { call, db, close } = await start();
+  const { id } = (await call("POST", "/", "a", { name: "x", files })).data;
+  const report = async (who: string, path: string, reason?: string) => (await call("POST", path, who, { reason, details: "it's bad" })).status;
+  assert.deepEqual([await report("b", `/${id}/report`), await report("a", `/${id}/report`, "Spam"), await report("", `/${id}/report`, "Spam"), await report("b", "/nope/report", "Spam")], [400, 403, 403, 403]);
+  assert.deepEqual([await report("b", `/${id}/report`, "Spam"), await report("b", `/${id}/report`, "Mean")], [200, 200]);
+  assert.deepEqual([(await call("GET", "/" + id, "b")).data.reported, (await call("GET", "/" + id, "c")).data.reported], [true, false]);
+
+  assert.deepEqual([await report("a", "/people/orbitkid/report", "Spam"), await report("a", "/people/nobody/report", "Spam"), await report("a", "/people/mossy/report", "Spam")], [403, 403, 200]);
+  await call("PUT", "/me", "b", { name: "mossy2" });
+  assert.deepEqual([(await call("GET", "/people/mossy2", "a")).data.reported, (await call("GET", "/people/mossy2", "c")).data.reported], [true, false]);
+  assert.deepEqual(db.prepare("SELECT kind, target, reason FROM reports ORDER BY id").all().map((r: any) => ({ ...r })), [
+    { kind: "program", target: id, reason: "Mean" }, { kind: "person", target: "b", reason: "Spam" },
+  ]);
+  close();
+});

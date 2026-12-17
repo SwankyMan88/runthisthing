@@ -1,6 +1,7 @@
 // Profiles, and who's signed in
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { reportFrom } from "./comments.ts";
 import { card, img } from "./programs.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
@@ -48,6 +49,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that name." });
     const { results: programs } = await db.prepare(`SELECT ${card} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(who.id!).all();
+    const viewer = await userId(req) ?? "";
     // TODO: page these once someone has thousands
     const { results: related } = await db.prepare(`
       SELECT o.name, o.bio, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
@@ -56,12 +58,15 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
         coalesce((SELECT 1 + best FROM follows WHERE person = ?2 AND follows = o.id), 0) AS you,
         coalesce((SELECT 1 + best FROM follows WHERE person = o.id AND follows = ?2), 0) AS them
       FROM people o WHERE o.id IN (SELECT follows FROM follows WHERE person = ?1 UNION SELECT person FROM follows WHERE follows = ?1 UNION SELECT ?1)
-      ORDER BY o.name LIMIT 3000`).bind(who.id!, await userId(req) ?? "").all<{ name: string; bio: string; img: string; followed: number; follower: number; you: number; them: number }>();
-    const blocked = !!await db.prepare("SELECT 1 FROM blocks WHERE person = ? AND blocked = ?").bind(await userId(req) ?? "", who.id!).first();
+      ORDER BY o.name LIMIT 3000`).bind(who.id!, viewer).all<{ name: string; bio: string; img: string; followed: number; follower: number; you: number; them: number }>();
+    const [blocked, reported] = await Promise.all([
+      db.prepare("SELECT 1 FROM blocks WHERE person = ? AND blocked = ?").bind(viewer, who.id!).first(),
+      db.prepare("SELECT 1 FROM reports WHERE kind = 'person' AND target = ? AND person = ?").bind(who.id!, viewer).first(),
+    ]);
     delete who.id;
     const names = (keep: (p: typeof related[0]) => unknown) => related.filter(keep).map(p => p.name);
     res.json({
-      who, programs, blocked,
+      who, programs, blocked: !!blocked, reported: !!reported,
       people: related.map(({ name, bio, img }) => ({ name, bio, img })),
       lists: { following: names(p => p.followed), followers: names(p => p.follower), friends: names(p => p.followed && p.follower) },
       bonds: Object.fromEntries(related.filter(p => p.you || p.them).map(p => [p.name, { you: p.you, them: p.them }])),
@@ -85,6 +90,18 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       db.prepare("UPDATE follows SET best = 0 WHERE person = ? AND follows = ? AND ? < 2").bind(them.id, me, level),
     ]);
     if (level && !done!.meta.changes) return void res.status(403).json({ error: level === 2 ? "You have to follow each other first." : "You can't follow them." });
+    res.json({});
+  });
+
+  // goes by id, since names can change. TODO: somewhere for moderators to read these
+  router.post("/people/:name/report", async (req, res) => {
+    const said = reportFrom(req.body);
+    if (!said) return void res.status(400).json({ error: "Pick what's wrong with it." });
+    const { meta } = await db.prepare(`
+      INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, 'person', t.id, ?3, ?4
+      FROM people t JOIN people o ON o.id = ?2 WHERE t.name = ?1 AND t.id <> ?2
+      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(req.params.name, await userId(req) ?? "", said.reason, said.details).run();
+    if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or they might be gone." });
     res.json({});
   });
 

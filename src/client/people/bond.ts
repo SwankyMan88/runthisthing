@@ -26,6 +26,7 @@ export const followItems = (b: Bond, set: (b: Bond) => void): Item[] => [
 
 export const saveFollow = async (name: string, b: Bond) => (await api(`/people/${encodeURIComponent(name)}/follow`, { level: b.you }, "PUT")).error;
 export const saveBlock = async (name: string, on: boolean) => (await api(`/people/${encodeURIComponent(name)}/block`, {}, on ? "PUT" : "DELETE")).error;
+export const saveReport = async (name: string, reason: string, details: string) => (await api(`/people/${encodeURIComponent(name)}/report`, { reason, details })).error;
 
 // TODO: pick the real addresses
 export const profileOf = (name: string) => "me.html?" + encodeURIComponent(name);

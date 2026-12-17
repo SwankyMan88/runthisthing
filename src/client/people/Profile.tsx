@@ -22,14 +22,15 @@ type Props = {
   follow?: (name: string, b: Bond) => Promise<string>;
   blocked?: boolean;
   block?: (on: boolean) => Promise<string>;
+  reported?: boolean;
+  report?: (reason: string, details: string) => Promise<string>;
 };
 
 const step = 24;
 const views: View[] = ["friends", "followers", "following"];
 const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Something else"];
 
-// TODO: reporting only changes this page
-export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow, blocked, block }: Props) {
+export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);
   const [bonds, setBonds] = useState(old);
   const [hash, setHash] = useState(location.hash);
@@ -37,7 +38,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   const [max, setMax] = useState(step);
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const [asking, setAsking] = useState<"edit" | "report" | "block">();
-  const [hidden, setHidden] = useState<"reported" | "blocked" | undefined>(blocked ? "blocked" : undefined);
+  const [hidden, setHidden] = useState<"reported" | "blocked" | undefined>(blocked ? "blocked" : reported ? "reported" : undefined);
   const setBlock = async (on: boolean) => {
     const error = await block?.(on);
     if (error) return tell(error);
@@ -167,7 +168,11 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
       if (!error) setWho({ ...who, ...to });
       return error;
     }} />}
-    {asking === "report" && <Ask what="report" thing="profile" by={who.name} reasons={reasons} onClose={() => setAsking(undefined)} onReport={() => setHidden("reported")} />}
+    {asking === "report" && <Ask what="report" thing="profile" by={who.name} reasons={reasons} onClose={() => setAsking(undefined)} onReport={async (reason, details) => {
+      const error = await report?.(reason, details);
+      if (error) tell(error);
+      else setHidden("reported");
+    }} />}
     {asking === "block" && (
       <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={() => setAsking(undefined)}>
         <p id="ask">Block {who.name}?</p>

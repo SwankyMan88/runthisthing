@@ -210,14 +210,14 @@ const programTop = (selected, name, real) => {
       <button class="btn btn-second" id="like" aria-pressed="false"><span><svg aria-label="Thumbs-up"><use href="#thumb-up"/></svg><span id="likes">342</span></span></button>
       <button class="btn btn-second no-phone fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
       ${real?.canSuggest ? `<button class="btn btn-second no-phone suggest">${send}</button>` : ""}
-      <div class="no-phone">${share}${real?.isOwner ? "" : `<button class="btn btn-icon" aria-label="Report" title="Report">${icon("flag")}</button>`}</div>
-      <details class="more ${real?.isOwner ? "" : "phone"}" id="more-do">
+      <div class="no-phone">${share}${real?.canSave ? "" : `<button class="btn btn-icon report" aria-label="Report" title="Report">${icon("flag")}</button>`}</div>
+      <details class="more ${real?.isOwner || !real?.canSave ? "" : "phone"}" id="more-do">
         <summary class="btn btn-icon" aria-label="More">${icon("dots")}</summary>
         <div>
           <button class="btn when-small fork"><span>${icon("git-fork")}Fork ${forkCount}</span></button>
           ${real?.canSuggest ? `<button class="btn when-small suggest">${send}</button>` : ""}
           ${share.replace("share", "when-small share")}
-          ${real?.isOwner ? `<button class="btn" id="rename"><span>Rename</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : `<button class="btn"><span>${icon("flag")}Report</span></button>`}
+          ${real?.isOwner ? `<button class="btn" id="rename"><span>Rename</span></button><button class="btn" id="delete"><span>${icon("trash")}Delete</span></button>` : real?.canSave ? "" : `<button class="btn report"><span>${icon("flag")}Report</span></button>`}
         </div>
       </details>
     </div>
