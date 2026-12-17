@@ -10,6 +10,7 @@ import { comments } from "../src/server/routes/comments.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
+import { reports } from "../src/server/routes/reports.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
 
@@ -34,7 +35,7 @@ async function start() {
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), reports(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -477,5 +478,42 @@ test("reporting programs and people", async () => {
   assert.deepEqual(db.prepare("SELECT kind, target, reason FROM reports ORDER BY id").all().map((r: any) => ({ ...r })), [
     { kind: "program", target: id, reason: "Mean" }, { kind: "person", target: "b", reason: "Spam" },
   ]);
+  close();
+});
+
+test("moderators", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  const program = (await call("POST", "/", "a", { name: "x", files })).data.id;
+  const post = (await call("POST", "/posts", "a", { text: "rude post" })).data.id;
+  const top = (await call("POST", `/${program}/comments`, "a", { text: "top" })).data.id;
+  const reply = (await call("POST", `/${program}/comments`, "a", { text: "rude reply", parent: top })).data.id;
+  await call("DELETE", `/${program}/comments/${top}`, "a");
+  const report = (who: string, path: string, reason = "Spam") => call("POST", path, who, { reason, details: "look" });
+  await report("b", `/${program}/comments/${reply}/report`);
+  await report("c", `/${program}/comments/${reply}/report`, "Mean");
+  await report("b", `/posts/${post}/report`);
+  await report("b", "/people/orbitkid/report");
+  await report("b", `/${program}/report`);
+
+  const list = async (who = "c") => (await call("GET", "/reports", who));
+  assert.deepEqual([(await list("")).status, (await list("b")).status, (await call("GET", "/me", "c")).data.moderator, (await call("GET", "/me", "b")).data.moderator], [403, 403, 1, 0]);
+  const all = (await list()).data;
+  assert.deepEqual([all[0].kind, all[0].count, all[0].text, all[0].by], ["comment", 2, "rude reply", "orbitkid"]);
+  assert.deepEqual(all.map((r: any) => r.kind).sort(), ["comment", "person", "post", "program"]);
+  assert.deepEqual(all[0].said.map((s: any) => s.reason).sort(), ["Mean", "Spam"]);
+  assert.equal(all[0].onProgram, program);
+
+  const act = async (who: string, kind: string, target: unknown, remove: boolean) => (await call("POST", `/reports/${kind}/${target}`, who, { remove })).status;
+  assert.deepEqual([await act("b", "comment", reply, true), await act("c", "nope", 1, true)], [403, 400]);
+  assert.deepEqual([await act("c", "comment", reply, true), await act("c", "comment", reply, true)], [200, 409]);
+  assert.equal((await call("GET", `/${program}/comments`)).data.length, 0); // the gap above it went too
+  await act("c", "post", post, false);
+  assert.equal((await call("GET", "/posts")).data.length, 1);
+  await act("c", "person", "a", true);
+  await act("c", "program", program, true);
+  assert.deepEqual([(await list()).data.length, (await call("GET", "/" + program)).status], [0, 404]);
+  assert.deepEqual(db.prepare("SELECT kind, outcome, closed_by FROM reports ORDER BY id").all().map((r: any) => Object.values(r).join(" ")),
+    ["comment removed c", "comment removed c", "post kept c", "person removed c", "program removed c"]);
   close();
 });

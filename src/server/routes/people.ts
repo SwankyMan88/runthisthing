@@ -11,7 +11,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
-    const person = id && await db.prepare(`SELECT name, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img FROM people WHERE id = ?`).bind(id).first();
+    const person = id && await db.prepare(`SELECT name, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator FROM people WHERE id = ?`).bind(id).first();
     if (!person) return void res.json({ signedIn: !!id });
     const { results: programs } = await db.prepare(`SELECT p.id, p.name, ${img}, (SELECT name FROM people WHERE id = p.owner) AS by FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all();
     res.json({ signedIn: true, ...person, programs });
