@@ -373,7 +373,6 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .suggestion-note { margin: 0 0 4px; font-size: 20px; overflow-wrap: anywhere; white-space: pre-line; }
 .under-tabs > .cards + .btn { margin-top: 16px; }
 
-/* one person per line */
 .people { margin: 0 -8px; padding: 0; list-style: none; }
 .people li { display: flex; align-items: center; gap: 4px; }
 .people button.btn { flex: none; }

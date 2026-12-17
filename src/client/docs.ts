@@ -8,7 +8,6 @@ const split = (path: string) => [path.slice(0, path.lastIndexOf("/") + 1), path.
 const address = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 const rank = (name: string) => (first.indexOf(name.toLowerCase()) + 1) || 99;
 
-/** The .md files. Top level before folders, README first, then A to Z */
 export const listDocs = (paths: Iterable<string>) => [...paths].filter(p => /\.md$/i.test(p)).sort((a, b) => {
   const [folderA, nameA] = split(a), [folderB, nameB] = split(b);
   return folderA.localeCompare(folderB) || rank(nameA) - rank(nameB) || nameA.localeCompare(nameB, undefined, { numeric: true });
@@ -17,7 +16,6 @@ export const listDocs = (paths: Iterable<string>) => [...paths].filter(p => /\.m
 // html stays off, so any tags people type show up as text. That's what makes this safe
 const md = new MarkdownIt({ linkify: true });
 
-// the program's name is the h1
 md.core.ruler.push("smaller headings", state => {
   for (const t of state.tokens) if (t.type.startsWith("heading")) t.tag = `h${Math.min(6, +t.tag[1]! + 1)}`;
 });

@@ -75,7 +75,6 @@ const programs = [
 const short = new Intl.NumberFormat("en", { notation: "compact" });
 const count = (icon, n, word) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
-// id is only there for real programs
 const card = ([name, by, likes, forks, devs, img, id], state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
   <div class="card-info">
@@ -85,7 +84,6 @@ const card = ([name, by, likes, forks, devs, img, id], state = "normal") => `<ar
   </div>
 </article>`;
 
-// sort buttons over a grid of cards, with Show more at the end
 const cardGrid = (row, box, all, sorts, step) => {
   box.innerHTML = `<div class="cards"></div><button class="btn btn-second show-more"><span>Show more</span></button>`;
   const [cards, more] = box.children;
@@ -182,7 +180,6 @@ side.onclose = sync;
 side.onclick = e => e.target === side && side.matches(":modal") && side.close();
 small.onchange = () => { side.close(); side.open = !small.matches && !side.dataset.closed; sync(); };
 
-// name, creator and the button row on every program screen
 const programTop = (selected, name, real) => {
   const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "discussion.html", 24], ["Forks", "git-fork", "forks.html", 18], ["Suggestions", "git-pull-request", "#"], ["Developers", "users", "developers.html", 5]]
     .filter(([tab]) => real ? real.tabs.includes(tab) : tab !== "Suggestions").map(([tab, image, to, n]) => [tab, image, real?.to(tab) ?? to, real ? real.counts[tab] : n]);

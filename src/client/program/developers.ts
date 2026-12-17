@@ -62,7 +62,7 @@ export async function openDevelopers(box: HTMLElement, program: Program, me: str
       });
       return b;
     };
-    const both = make("div", "program-do"); // so they wrap together
+    const both = make("div", "program-do");
     both.append(choice("Join", "btn-main", "join"), choice("Decline", "btn-second", "leave"));
     row.append(words, both);
     return row;

@@ -14,10 +14,10 @@ type Props = {
   user?: string;
   who: Person & { joined: Date; posts: number; comments: number };
   programs: (Program & { likes: number; at: Date })[];
-  people: Person[]; // everyone on the lists below
+  people: Person[];
   lists: Record<View, string[]>; // not used on your own profile, your bonds already say it
-  bonds: Record<string, Bond>; // yours, with everyone
-  save?: (to: Person) => Promise<string>; // gives back what went wrong, or nothing
+  bonds: Record<string, Bond>;
+  save?: (to: Person) => Promise<string>;
 };
 
 const step = 24;
@@ -165,7 +165,6 @@ type EditProps = { who: Person; programs: Program[]; onClose: () => void; onSave
 // pictures come from your programs' thumbnails, so nobody can upload anything
 function Edit({ who, programs, onClose, onSave }: EditProps) {
   const [error, setError] = useState<string>();
-  // yours stay on the list even if you deleted the program they came from
   const images = [...new Set([who.img, who.banner, ...programs.map(p => p.img)])].filter(img => !!img) as string[];
   const nameOf = (img: string) => programs.find(p => p.img === img)?.name ?? "The one you have now";
   const choose = (name: "img" | "banner", label: string) => (
@@ -184,7 +183,7 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
   const save = async (e: FormEvent<HTMLFormElement>) => {
     if (!(e.nativeEvent as SubmitEvent).submitter?.dataset.send) return;
     const get = (key: string) => String(new FormData(e.currentTarget).get(key) ?? "").trim();
-    e.preventDefault(); // stays open if the name is taken
+    e.preventDefault();
     const box = e.currentTarget.closest("dialog")!;
     const problem = await onSave({ name: get("name"), bio: get("bio"), img: get("img"), banner: get("banner") });
     if (problem) setError(problem);

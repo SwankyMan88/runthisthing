@@ -2,7 +2,6 @@
 import { api } from "../account/account.ts";
 import { ask, buttons, sure } from "./parts.ts";
 
-/** Gives back the name, or nothing if they cancel */
 export async function askName(label: string, start = "") {
   const box = await ask(`<label class="ask-name">${label} <input name="name" required maxlength="100" pattern=".*\\S.*" title="Type a name" autocomplete="off"></label>${buttons("Save", "btn-main")}`, box => {
     box.querySelector("input")!.value = start;
@@ -13,7 +12,7 @@ export async function askName(label: string, start = "") {
 }
 
 /** base is the files you changed, if you changed any before forking */
-export const fork = (id: string, files?: object, base?: object) => api(`/programs/${id}/fork`, { files, base });
+export const fork = (id: string, changes: { files?: object; base?: object; thumb?: string } = {}) => api(`/programs/${id}/fork`, changes);
 
 /** note is what you said last time, if you already sent one and it's still open */
 export async function suggest(id: string, name: string, note: string | null) {

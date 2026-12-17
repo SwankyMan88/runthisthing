@@ -7,12 +7,14 @@ export type Program = {
   html: string;
   size?: [number, number]; // canvas size from last time, so the window doesn't jump
   thumb?: string;
-  names?: Map<string, string>; // script address to file name, for errors
+  names?: Map<string, string>;
 };
 
 const signs: Record<string, string> = { error: icons.circleX, warn: icons.warning, info: icons.info };
 
-export function createRunner(root: HTMLElement, { pane = false } = {}) {
+type Options = { pane?: boolean; onStop?: (picture: string) => void };
+
+export function createRunner(root: HTMLElement, { pane = false, onStop }: Options = {}) {
   root.className = "runner" + (pane ? " is-pane" : "");
   root.ariaLabel = "Program window";
   root.innerHTML = `
@@ -41,7 +43,7 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
   const [stopButton, restartButton, consoleButton, fullButton] = [...root.querySelectorAll<B>(".run-bar .btn")] as [B, B, B, B];
 
   let program: Program = { name: "", html: "" };
-  let frame: HTMLIFrameElement | undefined; // on screen
+  let frame: HTMLIFrameElement | undefined;
   let next: HTMLIFrameElement | undefined; // starting up, swapped in once it's ready
   let errors = 0;
 
@@ -68,6 +70,22 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
     if (frame) frame.style.scale = `${scale}`;
   };
 
+  let gotPicture: ((url: string) => void) | undefined;
+  let asking: Promise<string> | undefined;
+  /** What the program looks like right now, or when it stopped */
+  const picture = () => {
+    if (!frame) return Promise.resolve(program.thumb ?? "");
+    return asking ??= new Promise<string>(done => {
+      gotPicture = done;
+      frame!.contentWindow!.postMessage({ type: "picture" }, "*");
+      setTimeout(done, 800, ""); // it might be stuck in a loop
+    }).finally(() => asking = undefined);
+  };
+  const showThumb = () => {
+    thumb.hidden = !program.thumb;
+    if (program.thumb) thumb.src = program.thumb;
+  };
+
   const stop = () => {
     frame?.remove();
     next?.remove();
@@ -88,7 +106,7 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
     if (focus) next.onload = e => (e.target as HTMLIFrameElement).focus();
     screen.append(next);
     stopButton.disabled = restartButton.disabled = false;
-    if (sideways.matches && !pane) root.scrollIntoView({ block: "start" }); // so the program fills the screen
+    if (sideways.matches && !pane) root.scrollIntoView({ block: "start" });
   };
 
   // no size means it's a normal page, so it fills the room. So does a canvas that's already exactly that big
@@ -111,8 +129,9 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
   };
 
   const onMessage = (e: MessageEvent) => {
+    const { type, text, file, line, w, h, url } = e.data ?? {};
+    if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.(/^data:image\/jpeg;base64,[\w+/]+=*$/.test(url) ? url : "");
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
-    const { type, text, file, line, w, h } = e.data ?? {};
     if (type === "size") return resize(w, h);
     if (!["log", "info", "warn", "error"].includes(type)) return;
     const atEnd = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 10;
@@ -136,7 +155,21 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
   if (!pane) watch.observe(screen);
 
   play.onclick = restartButton.onclick = () => run();
-  stopButton.onclick = () => { stop(); play.focus(); };
+  stopButton.onclick = async () => {
+    const was = frame;
+    if (!next && was) {
+      stopButton.disabled = true;
+      const url = await picture();
+      if (next || frame !== was) return;
+      if (url) {
+        program.thumb = url;
+        showThumb();
+        onStop?.(url);
+      }
+    }
+    stop();
+    play.focus();
+  };
   clearButton.onclick = clear;
   consoleButton.onclick = () => {
     panel.hidden = !panel.hidden;
@@ -153,11 +186,11 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
   return {
     run,
     stop,
+    picture,
     /** Swaps in new code. A running program keeps going until you call run */
     load(p: Program) {
       program = { ...p, size: p.size ?? (p.name === program.name ? program.size : undefined) };
-      thumb.hidden = !p.thumb;
-      if (p.thumb) thumb.src = p.thumb;
+      showThumb();
       fit();
     },
     get running() { return !!(frame || next); },

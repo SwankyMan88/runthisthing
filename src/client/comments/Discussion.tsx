@@ -18,8 +18,8 @@ export type Comment = Scored & {
   text: string;
   edited?: Date;
   pinned?: boolean;
-  locked?: boolean; // only developers can reply, everyone can still read
-  muted?: boolean; // you turned off notifications for this thread
+  locked?: boolean;
+  muted?: boolean;
   deleted?: boolean;
   reported?: boolean;
 };
@@ -34,7 +34,7 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
   const [, tick] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
-    const timer = setInterval(tick, 60000); // keeps "2 minutes ago" right
+    const timer = setInterval(tick, 60000);
     const look = () => setTarget(location.hash.startsWith("#comment-") ? location.hash.slice(9) : "");
     look();
     addEventListener("hashchange", look);
@@ -97,7 +97,7 @@ type OneProps = {
   post: (text: string, parent?: string) => void;
   change: (id: string, to: Partial<Comment>) => void;
   ask: (what: { what: "delete" | "report"; comment: Comment }) => void;
-  thread?: Comment; // the comment a reply is under
+  thread?: Comment;
   onReply?: () => void; // replies hand this up, so threads stay one level deep
 };
 

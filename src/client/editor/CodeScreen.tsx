@@ -19,7 +19,6 @@ const watchSmall = (change: () => void) => {
   return () => small.removeEventListener("change", change);
 };
 
-// remembers if you hid something
 function useShown(what: string) {
   const [shown, setShown] = useState(() => localStorage.getItem("hide " + what) !== "yes");
   useEffect(() => localStorage.setItem("hide " + what, shown ? "no" : "yes"), [shown]);
@@ -29,12 +28,14 @@ function useShown(what: string) {
 export function CodeScreen({ name, start, saved }: { name: string; start: Files; saved?: Saved }) {
   const [draft] = useState(() => saved && readDraft(saved.id));
   const [files, setFiles] = useState<Files>(() => draft ? new Map(Object.entries(draft.files)) : start);
-  const saving = useSaving(files, saved, draft);
+  const still = useRef(saved?.thumb ?? "");
+  const [stopped, setStopped] = useState(0); // counts, so stopping again after a save can be saved too
+  const saving = useSaving(files, saved, draft, stopped, () => runner.current?.picture() ?? Promise.resolve(still.current));
   const [tabs, setTabs] = useState(() => files.has("index.html") ? ["index.html"] : []);
   const [active, setActive] = useState<string | undefined>(tabs[0]);
   const [shown, setShown] = useShown("program");
   const [filesShown, setFilesShown] = useShown("files");
-  const [pane, setPane] = useState<Pane>("code"); // phones only fit one at a time
+  const [pane, setPane] = useState<Pane>("code");
   const phone = useSyncExternalStore(watchSmall, () => small.matches);
   const [sizes, setSizes] = useState({ files: 210, program: 440 });
 
@@ -46,17 +47,16 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   useEffect(() => {
     if (!shown) return;
-    const r = runner.current = createRunner(box.current!, { pane: true });
-    r.load(build(name, files));
+    const r = runner.current = createRunner(box.current!, { pane: true, onStop: url => { still.current = url; setStopped(n => n + 1); } });
+    r.load({ ...build(name, files), thumb: still.current });
     if (runNext.current) r.run(false);
     runNext.current = false;
     return () => { r.destroy(); runner.current = null; };
   }, [shown]);
 
-  // a running program restarts once you stop typing for a second
   useEffect(() => {
     const r = runner.current;
-    r?.load(build(name, files));
+    r?.load({ ...build(name, files), thumb: still.current });
     if (!r?.running) return;
     const timer = setTimeout(() => r.running && r.run(false), 1000);
     return () => clearTimeout(timer);

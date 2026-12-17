@@ -1,4 +1,4 @@
-// Runs inside every program. Sends us its console, and its size if it's only a canvas
+// Runs inside every program. Sends us its console, its size if it's only a canvas, and a picture when we ask
 const code = `(() => {
   const send = data => parent.postMessage(data, "*");
   const text = a => {
@@ -32,6 +32,53 @@ const code = `(() => {
     if (canvas) { canvas.style.display = "block"; watch.observe(canvas); }
     size();
   };
+  const painted = e => { const s = getComputedStyle(e); return s.backgroundImage !== "none" || s.backgroundColor !== "rgba(0, 0, 0, 0)" ? s.background : ""; };
+  const drawPage = async (w, h) => {
+    const copy = document.documentElement.cloneNode(true);
+    const real = document.querySelectorAll("canvas");
+    copy.querySelectorAll("canvas").forEach((c, i) => {
+      const img = document.createElement("img");
+      for (const a of c.attributes) img.setAttribute(a.name, a.value);
+      img.src = real[i].toDataURL();
+      c.replaceWith(img);
+    });
+    copy.querySelectorAll("script, style, link").forEach(e => e.remove());
+    const style = document.createElement("style");
+    style.textContent = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules].map(r => r.cssText); } catch { return []; } }).join(" ");
+    copy.querySelector("head").append(style);
+    copy.style.cssText += "; display: block; box-sizing: border-box; overflow: hidden; width: " + w + "px; height: " + h + "px; background: " + (painted(document.documentElement) || painted(document.body) || "#fff");
+    /* the body's background fills the whole page when html has none */
+    if (!painted(document.documentElement)) copy.querySelector("body").style.background = "none";
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + new XMLSerializer().serializeToString(copy) + "</foreignObject></svg>");
+    await img.decode();
+    return img;
+  };
+  const picture = async () => {
+    let url = "";
+    try {
+      /* has to be in the same frame as the drawing, or WebGL comes out blank. Hidden programs don't get frames */
+      await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 100); });
+      const w = canvas ? canvas.width : innerWidth, h = canvas ? canvas.height : innerHeight;
+      const from = canvas ?? await drawPage(w, h);
+      const scale = Math.min(1, 400 / Math.min(w, h), 1200 / Math.max(w, h));
+      const out = document.createElement("canvas");
+      out.width = w * scale;
+      out.height = h * scale;
+      const pen = out.getContext("2d");
+      pen.fillStyle = "#fff";
+      pen.fillRect(0, 0, out.width, out.height);
+      pen.drawImage(from, 0, 0, out.width, out.height);
+      url = out.toDataURL("image/jpeg", .8);
+    } catch {}
+    send({ type: "picture", url });
+  };
+  addEventListener("message", e => {
+    if (e.source !== parent || e.data?.type !== "picture") return;
+    e.stopImmediatePropagation();
+    picture();
+  });
+
   addEventListener("DOMContentLoaded", () => {
     look();
     new MutationObserver(look).observe(document.body, { childList: true });

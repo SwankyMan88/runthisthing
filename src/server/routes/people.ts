@@ -1,6 +1,7 @@
 // Profiles, and who's signed in
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { img } from "./programs.ts";
 
 const reserved = /^(admin|administrator|mod|moderator|staff|support|system|official|rtt|runthisthing|lowarc)$/i;
 
@@ -9,7 +10,6 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
-    // no name means they still have to pick one
     const person = id && await db.prepare("SELECT name FROM people WHERE id = ?").bind(id).first<{ name: string }>();
     res.json({ signedIn: !!id, name: person ? person.name : undefined });
   });
@@ -17,7 +17,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.put("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.status(401).json({ error: "Sign in first." });
-    const { name, bio = "" } = req.body ?? {};
+    const { name, bio = "", picture, banner } = req.body ?? {};
     if (typeof name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/.test(name)) return void res.status(400).json({ error: "Names are 2 to 30 letters, numbers, - and _." });
     if (typeof bio !== "string" || bio.length > 200) return void res.status(400).json({ error: "That bio is too long." });
     try {
@@ -27,19 +27,26 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
       if (!String(error).includes("UNIQUE")) throw error;
       return void res.status(409).json({ error: "That name is taken." });
     }
+    for (const [column, program] of [["picture", picture], ["banner", banner]]) {
+      if (typeof program !== "string") continue;
+      await db.prepare(`UPDATE people SET ${column} = (SELECT p.id FROM programs p WHERE p.id = ?2 AND p.thumb IS NOT NULL
+        AND (p.id = people.${column} OR EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?1))) WHERE id = ?1`).bind(id, program).run();
+    }
     res.json({ name, bio: bio.trim() });
   });
 
-  // TODO: pictures once programs have thumbnails, and friends once following is saved
+  // TODO: friends once following is saved
   router.get("/people/:name", async (req, res) => {
     const who = await db.prepare(`
       SELECT id, name, bio, joined,
+        (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img,
+        (SELECT ${img} FROM programs p WHERE p.id = people.banner) AS banner,
         (SELECT count(*) FROM posts WHERE author = people.id) AS posts,
         (SELECT count(*) FROM comments WHERE author = people.id AND deleted = 0) AS comments
       FROM people WHERE name = ?`).bind(req.params.name).first<{ id?: string }>();
     if (!who) return void res.status(404).json({ error: "Nobody has that name." });
     const { results: programs } = await db.prepare(`
-      SELECT id, name, updated, (SELECT name FROM people WHERE id = p.owner) AS by,
+      SELECT id, name, updated, ${img}, (SELECT name FROM people WHERE id = p.owner) AS by,
         (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
         (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers

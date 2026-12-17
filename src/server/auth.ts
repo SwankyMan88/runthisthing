@@ -8,7 +8,7 @@ type Setup = {
   site?: string;
   secret?: string;
   send: (to: string, subject: string, text: string) => Promise<void>;
-  later: (work: Promise<unknown>) => void; // finishes after the page gets its answer
+  later: (work: Promise<unknown>) => void;
 };
 
 export const makeAuth = ({ database, site, secret, send, later }: Setup) => {

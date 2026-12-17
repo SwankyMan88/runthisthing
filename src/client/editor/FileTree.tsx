@@ -30,7 +30,6 @@ export function FileTree({ files, active, onOpen, onAdd, onMove, onDelete }: Pro
   const close = (folder: string) => setOpen(old => new Set([...old].filter(f => f !== folder)));
   const focus = () => tree.current?.focus();
 
-  // show the open file, even if its folders were closed
   useEffect(() => {
     if (!active) return;
     setPicked(active);

@@ -9,6 +9,11 @@ const biggest = 1_000_000;
 // the files go in as one piece of JSON, so it's one query no matter how many there are
 const addFiles = "INSERT INTO files (program, path, text) SELECT ?1, key, value FROM json_each(?2)";
 
+/** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
+export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
+// a bad picture just gets skipped, it's not worth losing a save over
+const thumbFrom = (body: any): string | null => typeof body?.thumb === "string" && body.thumb.length < 400_000 && /^\/9j\/[\w+/]+=*$/.test(body.thumb) ? body.thumb : null;
+
 export function programs(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
   router.use(json({ limit: "3mb" }));
@@ -38,16 +43,17 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const { files, error } = read(req.body?.files);
     if (error) return void res.status(400).json({ error });
 
-    const id = randomBytes(6).toString("hex"), now = Date.now();
+    const id = randomBytes(6).toString("hex"), now = Date.now(), thumb = thumbFrom(req.body);
     await db.batch([
-      db.prepare("INSERT INTO programs (id, owner, name, created, updated) VALUES (?1, ?2, ?3, ?4, ?4)").bind(id, person, name, now),
+      db.prepare("INSERT INTO programs (id, owner, name, created, updated, thumb) VALUES (?1, ?2, ?3, ?4, ?4, ?5)").bind(id, person, name, now, thumb && now),
       db.prepare(addFiles).bind(id, files!),
+      db.prepare("INSERT INTO thumbnails (program, jpeg) SELECT ?1, ?2 WHERE ?2 IS NOT NULL").bind(id, thumb),
     ]);
     res.status(201).json({ id, updated: now });
   });
 
   router.get("/invites", async (req, res) => {
-    const { results } = await db.prepare("SELECT p.id, p.name, i.created, o.name AS by FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC")
+    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, o.name AS by FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
       .bind(await userId(req) ?? "").all();
     res.json(results);
   });
@@ -55,7 +61,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id", async (req, res) => {
     const { id } = req.params;
     const program = await db.prepare(`
-      SELECT p.id, p.name, p.created, p.updated, p.owner, p.is_fork AS isFork, o.name AS by,
+      SELECT p.id, p.name, p.created, p.updated, p.owner, p.is_fork AS isFork, ${img}, o.name AS by,
         (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy,
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
@@ -74,9 +80,15 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({ ...program, isOwner, canSave: !!developer, files: Object.fromEntries(files.results.map(f => [f.path, f.text])) });
   });
 
+  router.get("/:id/thumb", async (req, res) => {
+    const found = await db.prepare("SELECT jpeg FROM thumbnails WHERE program = ?").bind(req.params.id).first<{ jpeg: string }>();
+    if (!found) return void res.sendStatus(404);
+    res.set({ "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(Buffer.from(found.jpeg, "base64"));
+  });
+
   router.get("/:id/forks", async (req, res) => {
     const { results } = await db.prepare(`
-      SELECT p.id, p.name, p.updated, o.name AS by,
+      SELECT p.id, p.name, p.updated, ${img}, o.name AS by,
         (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
         (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers
@@ -94,14 +106,15 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const base = files && req.body.base ? read(req.body.base) : {};
     if (error || base.error) return void res.status(400).json({ error: error ?? base.error });
 
-    const id = randomBytes(6).toString("hex"), now = Date.now();
-    const copy = "INSERT INTO programs (id, owner, name, forked_from, is_fork, created, updated) SELECT ?1, ?2, name, id, 1, ?3, ?3 FROM programs WHERE id = ?4";
+    const id = randomBytes(6).toString("hex"), now = Date.now(), thumb = thumbFrom(req.body);
+    const copy = "INSERT INTO programs (id, owner, name, forked_from, is_fork, created, updated, thumb) SELECT ?1, ?2, name, id, 1, ?3, ?3, iif(?5 IS NULL, thumb, ?3) FROM programs WHERE id = ?4";
     const exists = "EXISTS (SELECT 1 FROM programs WHERE id = ?1)";
     const [made] = await db.batch([
-      db.prepare(copy).bind(id, person, now, from),
+      db.prepare(copy).bind(id, person, now, from, thumb),
       files ? db.prepare(`${addFiles} WHERE ${exists}`).bind(id, files)
         : db.prepare(`INSERT INTO files (program, path, text) SELECT ?1, path, text FROM files WHERE program = ?2 AND ${exists}`).bind(id, from),
       db.prepare(`INSERT INTO fork_bases (program, files) SELECT ?1, coalesce(?3, (SELECT json_group_object(path, text) FROM files WHERE program = ?2)) WHERE ${exists}`).bind(id, from, base.files ?? null),
+      db.prepare(`INSERT INTO thumbnails (program, jpeg) SELECT ?1, jpeg FROM (SELECT coalesce(?3, (SELECT jpeg FROM thumbnails WHERE program = ?2)) AS jpeg) WHERE jpeg IS NOT NULL AND ${exists}`).bind(id, from, thumb),
     ]);
     if (!made!.meta.changes) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     res.status(201).json({ id, updated: now });
@@ -121,7 +134,6 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({});
   });
 
-  // id is the fork. Doing it again changes the one you already sent
   router.post("/:id/suggest", async (req, res) => {
     const fork = req.params.id;
     const person = await userId(req);
@@ -162,7 +174,6 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({ ...found, isMine, files: found.closed ? {} : JSON.parse(found.files), base: found.closed ? {} : JSON.parse(found.base) });
   });
 
-  // saying no, or taking your own back. Saying yes is a normal save, see below
   router.post("/:id/suggestions/:n/close", async (req, res) => {
     const { meta } = await db.prepare(`
       UPDATE suggestions SET closed = ?1, files = '' WHERE program = ?2 AND id = ?3 AND closed IS NULL
@@ -171,7 +182,6 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({});
   });
 
-  // newest change first. Only the owner sees who's invited
   router.get("/:id/developers", async (req, res) => {
     const me = await userId(req) ?? "";
     const [people, invited, you] = await Promise.all([
@@ -208,7 +218,6 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({});
   });
 
-  // the owner can take anyone off, and anyone can leave or turn down an invite. The owner always stays
   const takeOff = async (program: string, person: string) => {
     const done = await db.batch(["developers", "invites"].map(table =>
       db.prepare(`DELETE FROM ${table} WHERE program = ?1 AND person = ?2 AND person <> (SELECT owner FROM programs WHERE id = ?1)`).bind(program, person)));
@@ -248,17 +257,18 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const now = Math.max(Date.now(), base + 1);
     const unchanged = `EXISTS (SELECT 1 FROM programs WHERE id = ?1 AND updated = ?2)
       AND (?5 IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id = ?5 AND program = ?1 AND updated = ?6 AND closed IS NULL))`;
-    const all = [id, base, now, person, suggestion, seen];
+    const all = [id, base, now, person, suggestion, seen], thumb = thumbFrom(req.body);
     const done = await db.batch([
       db.prepare(`DELETE FROM files WHERE program = ?1 AND ${unchanged}`).bind(...all),
       db.prepare(`${addFiles.replace("?2", "?7")} WHERE ${unchanged}`).bind(...all, files!),
       db.prepare(`UPDATE developers SET updated = ?3 WHERE program = ?1 AND person = ?4 AND ${unchanged}`).bind(...all),
       // the fork's next suggestion starts from here
       db.prepare(`UPDATE fork_bases SET files = (SELECT files FROM suggestions WHERE id = ?5) WHERE program = (SELECT fork FROM suggestions WHERE id = ?5) AND ${unchanged}`).bind(...all),
-      db.prepare(`UPDATE programs SET updated = ?3 WHERE id = ?1 AND ${unchanged}`).bind(...all),
+      db.prepare(`INSERT INTO thumbnails (program, jpeg) SELECT ?1, ?7 WHERE ?7 IS NOT NULL AND ${unchanged} ON CONFLICT DO UPDATE SET jpeg = excluded.jpeg`).bind(...all, thumb),
+      db.prepare(`UPDATE programs SET updated = ?3, thumb = iif(?7 IS NULL, thumb, ?3) WHERE id = ?1 AND ${unchanged}`).bind(...all, thumb),
       db.prepare("UPDATE suggestions SET closed = ?1, accepted = 1, files = '' WHERE id = ?2 AND changes() = 1").bind(now, suggestion), // only if the line above worked
     ]);
-    if (!done[4]!.meta.changes) return clash((await newest())?.updated ?? 0);
+    if (!done[5]!.meta.changes) return clash((await newest())?.updated ?? 0);
     res.json({ updated: now });
   });
 

@@ -10,7 +10,6 @@ export const button = (text: string, kind: string, onclick: () => void) => {
   return b;
 };
 
-/** Calls the server while the button shows it's loading */
 export async function send(b: HTMLElement, call: () => ReturnType<typeof api>) {
   if (b.classList.contains("is-loading")) return;
   b.classList.add("is-loading");

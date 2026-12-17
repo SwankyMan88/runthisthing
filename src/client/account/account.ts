@@ -1,7 +1,6 @@
 // Signing up, signing in, and getting back in when you forget your password
 import { oldEnough } from "../../age.ts";
 
-/** Calls the server. Gives back an error in words you can show people */
 export async function api(path: string, body?: object, method = body ? "POST" : "GET") {
   try {
     const res = await fetch("/api" + path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json" } });

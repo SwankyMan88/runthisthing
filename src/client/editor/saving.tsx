@@ -5,12 +5,13 @@ import { askName, fork } from "../program/manage.ts";
 import { sameFiles, type Files } from "./files.ts";
 
 export type Saved = {
-  id?: string; // none yet if it's a new program
+  id?: string;
   updated: number;
+  thumb?: string;
   files: Files;
   signedIn: boolean;
   canSave: boolean;
-  signUp: string; // address
+  signUp: string;
   open: (id: string) => void;
 };
 type Draft = { base: number; files: Record<string, string>; from?: Record<string, string> }; // from is what you changed, for making a fork
@@ -23,16 +24,19 @@ export function readDraft(id?: string): Draft | undefined {
   } catch {}
 }
 
-export function useSaving(files: Files, start?: Saved, draft?: Draft) {
-  const theirs = !!start?.id && !start.canSave; // saving makes a fork
+/** stopped goes up each time the program stops, since that's a new thumbnail to save */
+export function useSaving(files: Files, start: Saved | undefined, draft: Draft | undefined, stopped: number, picture: () => Promise<string>) {
+  const theirs = !!start?.id && !start.canSave;
   const [saved, setSaved] = useState<Files | undefined>(() => theirs && draft?.from ? new Map(Object.entries(draft.from)) : start?.files);
   const [base, setBase] = useState(draft?.base ?? start?.updated ?? 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [newer, setNewer] = useState(draft && start && !theirs && draft.base !== start.updated ? start.updated : 0); // it got saved somewhere else since you started
+  const [newer, setNewer] = useState(draft && start && !theirs && draft.base !== start.updated ? start.updated : 0);
   const [restored, setRestored] = useState(!!draft);
   const key = keyFor(start?.id);
   const changed = !!saved && !sameFiles(files, saved);
+  const [stopSaved, setStopSaved] = useState(0);
+  const canSave = !start?.id || changed || (!theirs && stopped !== stopSaved);
 
   const now = useRef({ files, base, changed, lost: false, over: false }); // over means this page is going away, so stop keeping things
   Object.assign(now.current, { files, base, changed });
@@ -43,7 +47,7 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     try {
       if (changed) localStorage.setItem(key, JSON.stringify({ base, files: Object.fromEntries(files), from: theirs ? Object.fromEntries(saved!) : undefined }));
       else localStorage.removeItem(key);
-    } catch { now.current.lost = changed; } // it's full or turned off
+    } catch { now.current.lost = changed; }
   };
 
   useEffect(() => {
@@ -55,14 +59,15 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
   const save = async (over = base) => {
     if (!start || busy) return;
     if (!start.signedIn) return setError("no account");
-    if (start.id && !changed) return;
-    const name = start.id ? "" : await askName("Name your program");
-    if (!start.id && !name) return;
+    if (!canSave) return;
     setBusy(true);
     setError("");
-    const body = { files: Object.fromEntries(files) };
+    const thumb = (await picture()).split("base64,")[1];
+    const name = start.id ? "" : await askName("Name your program");
+    if (!start.id && !name) return setBusy(false);
+    const body = { files: Object.fromEntries(files), thumb };
     const { data, error } = !start.id ? await api("/programs", { ...body, name })
-      : theirs ? await fork(start.id, body.files, Object.fromEntries(saved!))
+      : theirs ? await fork(start.id, { ...body, base: Object.fromEntries(saved!) })
       : await api(`/programs/${start.id}/files`, { ...body, base: over }, "PUT");
     setBusy(false);
     if (error) {
@@ -79,6 +84,7 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
     }
     setSaved(files); // what got sent, you might have typed more since
     setBase(data.updated);
+    setStopSaved(stopped);
   };
 
   const latest = useRef(save);
@@ -106,8 +112,8 @@ export function useSaving(files: Files, start?: Saved, draft?: Draft) {
   };
   return {
     button: (
-      <button className={"btn btn-main can-load save" + (busy ? " is-loading" : "")} disabled={!!start.id && !changed} title={theirs ? "Save your changes as a fork (Ctrl+S)" : "Save (Ctrl+S)"} onClick={() => save()}>
-        <span>{theirs ? "Fork" : start.id && !changed ? "Saved" : "Save"}</span>
+      <button className={"btn btn-main can-load save" + (busy ? " is-loading" : "")} disabled={!canSave} title={theirs ? "Save your changes as a fork (Ctrl+S)" : "Save (Ctrl+S)"} onClick={() => save()}>
+        <span>{theirs ? "Fork" : canSave ? "Save" : "Saved"}</span>
       </button>
     ),
     note: <>

@@ -18,9 +18,9 @@ export type Post = Item & {
   program?: Program;
   comments: Comment[];
   edited?: Date;
-  muted?: boolean; // no notifications from this post
+  muted?: boolean;
   hidden?: "hid" | "reported";
-  answer?: (yes: boolean) => Promise<string>; // an invite. Gives back what went wrong, if anything did
+  answer?: (yes: boolean) => Promise<string>;
 };
 type Props = { user?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[] };
 
@@ -87,7 +87,6 @@ export function News({ user, bonds: old, programs, start }: Props) {
   );
 }
 
-// is this link to the post, or to a comment on it?
 const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || p.comments.some(c => hash === "#comment-" + c.id);
 
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;

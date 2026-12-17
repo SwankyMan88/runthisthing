@@ -5,11 +5,9 @@ export const isFolder = (path: string) => path.endsWith("/");
 export const parentOf = (path: string) => path.slice(0, path.lastIndexOf("/", path.length - 2) + 1);
 export const nameOf = (path: string) => path.slice(parentOf(path).length).replace("/", "");
 
-/** True if path is the target, or is somewhere inside it */
 export const isIn = (path: string, target: string) => path === target || (isFolder(target) && path.startsWith(target));
 export const movePath = (path: string, from: string, to: string) => isIn(path, from) ? to + path.slice(from.length) : path;
 
-/** What's directly in a folder, folders first. "" is the top */
 export function list(files: Files, folder: string) {
   const found = new Set<string>();
   for (const path of files.keys()) {

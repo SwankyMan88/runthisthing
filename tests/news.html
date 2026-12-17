@@ -67,7 +67,7 @@
     // real ones, if npm run server is on and you're signed in
     const { data: invites } = await api("/programs/invites");
     if (Array.isArray(invites)) for (const i of invites) posts.push(post("i" + i.id, i.by, 0, "", 0, {
-      at: new Date(i.created), did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: "", url: "program.html?" + i.id },
+      at: new Date(i.created), did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: i.img, url: "program.html?" + i.id },
       answer: async yes => (await api(`/programs/${i.id}/${yes ? "join" : "leave"}`, {})).error,
     }));
     const bonds = { pixelfern: { you: 1, them: 0 }, mossy: { you: 1, them: 1 }, "Pixel Pals": { you: 1, them: 0 }, newperson: { you: 0, them: 1 } };

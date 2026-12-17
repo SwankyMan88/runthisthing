@@ -110,12 +110,12 @@ test("suggest changes and accept them", async () => {
   const { id, updated } = (await call("POST", "/", "a", { name: "Space Dodge", files: { a: "1\n2\n3", b: "b" } })).data;
   const { id: fork, updated: forked } = (await call("POST", `/${id}/fork`, "b", {})).data;
   const suggest = (note: string, who = "b") => call("POST", `/${fork}/suggest`, who, { note });
-  assert.equal((await suggest("hi")).status, 400); // nothing changed yet
+  assert.equal((await suggest("hi")).status, 400);
   const saved = (await call("PUT", `/${fork}/files`, "b", { base: forked, files: { a: "1\n2\nthree", b: "b" } })).data.updated;
   assert.equal((await suggest("hi", "a")).status, 403);
   assert.equal((await suggest(" ")).status, 400);
   const { id: n } = (await suggest("hi")).data;
-  assert.equal((await suggest("Better 3")).data.id, n); // changes the open one
+  assert.equal((await suggest("Better 3")).data.id, n);
 
   // the original moves on, and nobody loses anything
   const newer = (await call("PUT", `/${id}/files`, "a", { base: updated, files: { a: "one\n2\n3", b: "b", c: "c" } })).data.updated;
@@ -135,7 +135,7 @@ test("suggest changes and accept them", async () => {
   assert.equal((await accept("a")).status, 200);
   assert.deepEqual([(await look()).accepted, (await call("GET", "/" + id)).data.files.a], [1, "one\n2\nthree"]);
   assert.equal((await accept("a")).status, 409);
-  assert.equal((await suggest("again")).status, 400); // all of it is in already
+  assert.equal((await suggest("again")).status, 400);
 
   // saying no, then taking one back by deleting the fork
   await call("PUT", `/${fork}/files`, "b", { base: saved, files: { a: "x" } });
@@ -199,9 +199,9 @@ test("merge", () => {
     const { files, clashes } = merge(a!, b!, c!, keep);
     return [Object.fromEntries(files), clashes];
   };
-  assert.deepEqual(go({ a: "1", b: "1" }, { a: "1", b: "1", mine: "" }, { a: "2" }), [{ a: "2", mine: "" }, []]); // changed and deleted
+  assert.deepEqual(go({ a: "1", b: "1" }, { a: "1", b: "1", mine: "" }, { a: "2" }), [{ a: "2", mine: "" }, []]);
   assert.deepEqual(go({ a: "1\n2\n3" }, { a: "x\n2\n3" }, { a: "y\n2\nz" }), [{ a: "y\n2\nz" }, ["a"]]);
-  assert.deepEqual(go({ a: "1\n2\n3\n4" }, { a: "x\n2\n3\n4" }, { a: "y\n2\n3\nz" }, "now"), [{ a: "x\n2\n3\nz" }, ["a"]]); // only the lines that clash
+  assert.deepEqual(go({ a: "1\n2\n3\n4" }, { a: "x\n2\n3\n4" }, { a: "y\n2\n3\nz" }, "now"), [{ a: "x\n2\n3\nz" }, ["a"]]);
   assert.deepEqual(go({ a: "1" }, {}, { a: "2" }, "now"), [{}, ["a"]]);
   assert.deepEqual(go({ a: "1" }, { a: "2" }, {}), [{}, ["a"]]);
   assert.deepEqual(go({}, { a: "same" }, { a: "same" }), [{ a: "same" }, []]);
@@ -218,4 +218,25 @@ test("sameFiles", () => {
   const a = new Map([["x", "1"], ["y", ""]]);
   assert.ok(sameFiles(a, new Map([["y", ""], ["x", "1"]])));
   for (const b of [[["x", "1"]], [["x", "2"], ["y", ""]], [["x", "1"], ["z", ""]]] as [string, string][][]) assert.ok(!sameFiles(a, new Map(b)));
+});
+
+test("thumbnails", async () => {
+  const { call, close } = await start();
+  const made = (await call("POST", "/", "a", { name: "x", files, thumb: "/9j/one=" })).data;
+  const look = async (id: string) => (await call("GET", "/" + id)).data;
+  const first = (await look(made.id)).img;
+  assert.match(first, /\/thumb\?\d+$/);
+
+  const save = async (more: object) => call("PUT", `/${made.id}/files`, "a", { files, base: (await look(made.id)).updated, ...more });
+  assert.equal((await save({ thumb: "<svg>" })).status, 200);
+  assert.equal((await look(made.id)).img, first);
+  await save({ thumb: "/9j/two=" });
+  assert.notEqual((await look(made.id)).img, first);
+
+  const fork = (await call("POST", `/${made.id}/fork`, "b", {})).data.id;
+  assert.ok((await look(fork)).img);
+  const plain = (await call("POST", "/", "a", { name: "y", files })).data.id;
+  assert.equal((await look(plain)).img, "");
+  assert.equal((await look((await call("POST", `/${plain}/fork`, "b", {})).data.id)).img, "");
+  close();
 });

@@ -18,7 +18,7 @@ test("best friends takes both of you", () => {
   assert.ok(best({ ...b, them: 2 }));
   press("Undo best friends");
   assert.deepEqual(b, { you: 1, them: 1 });
-  assert.equal(followItems({ you: 1, them: 0 }, () => {}).length, 1); // friends first
+  assert.equal(followItems({ you: 1, them: 0 }, () => {}).length, 1);
 });
 
 test("unfollowing ends best friends for both", () => {

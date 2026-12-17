@@ -45,7 +45,7 @@ test("sign up, confirm, sign in", async () => {
   const first = await call("/sign-up/email", someone);
   assert.equal(first.status, 200);
   assert.equal(first.headers.get("set-cookie"), null);
-  assert.equal((await call("/sign-in/email", someone)).status, 403); // not confirmed yet
+  assert.equal((await call("/sign-in/email", someone)).status, 403);
 
   const confirmed = await call(mail[0]!.link);
   assert.match(confirmed.headers.get("set-cookie") ?? "", /session_token=.+HttpOnly/);
