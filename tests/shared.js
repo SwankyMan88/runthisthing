@@ -156,7 +156,7 @@ small.onchange = () => { side.close(); side.open = !small.matches && !side.datas
 
 // name, creator and the button row on every program screen
 const programTop = (selected, name) => {
-  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "#discussion", 24], ["Forks", "git-fork", "forks.html", 18], ["Developers", "users", "developers.html", 5]];
+  const tabs = [["Run", "player-play", "run.html"], ["Code", "code", "code.html"], ["Docs", "book", "docs.html"], ["Discussion", "message-circle", "discussion.html", 24], ["Forks", "git-fork", "forks.html", 18], ["Developers", "users", "developers.html", 5]];
   const share = `<button class="btn share"><span>${icon("share")}<span>Share</span></span></button>`;
   $("top").innerHTML = `
   <div class="program-top">
