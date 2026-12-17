@@ -1,7 +1,9 @@
 {
   "name": "runthisthing",
   "compatibility_date": "2026-12-16",
+  "main": "src/server/index.ts",
   "assets": { "directory": "./public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "runthisthing" }],
   "routes": [{ "pattern": "runthisthing.com", "custom_domain": true }],
   "previews": {}
 }
