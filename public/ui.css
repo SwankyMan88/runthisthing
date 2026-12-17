@@ -1,4 +1,4 @@
-/* Colors, buttons and cards for the whole site */
+/* Colors, buttons, cards, header and sidebar for the whole site */
 
 :root {
   color-scheme: light dark;
@@ -40,6 +40,7 @@ body {
 
 .btn {
   display: inline-grid;
+  box-sizing: border-box;
   place-items: center;
   min-height: 36px;
   padding: 0 14px;
@@ -49,13 +50,17 @@ body {
   color: var(--text);
   font: inherit;
   font-size: 14px;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
 
+.btn[hidden] { display: none; }
+
 .btn > span {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   grid-area: 1 / 1;
 }
@@ -192,3 +197,128 @@ body {
 .card-counts { display: flex; justify-content: center; gap: 10px; margin: 6px -8px 0; font-size: 13px; color: var(--quiet); }
 .card-counts span { display: flex; align-items: center; gap: 3px; }
 .card-counts svg { width: 16px; height: 16px; }
+
+.btn-icon { position: relative; width: 36px; padding: 0; }
+.side-close { display: none; }
+
+.badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--main);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--press);
+  font-weight: 600;
+}
+
+.header {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 420px) 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--press);
+}
+
+.header > div { display: flex; align-items: center; gap: 8px; }
+.header > div:last-child { justify-content: end; }
+
+.logo { color: inherit; font-size: 18px; font-weight: 700; text-decoration: none; }
+.logo:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+
+.search { position: relative; }
+.search svg { position: absolute; top: 9px; left: 10px; color: var(--quiet); pointer-events: none; }
+
+.search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px 0 36px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.search input::placeholder { color: var(--quiet); opacity: 1; }
+.search input:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+
+.phone { display: none; }
+
+.layout { display: flex; }
+.layout > main { flex: 1; min-width: 0; }
+
+/* a dialog so phones get Escape, the dark backdrop and focus for free */
+.sidebar {
+  position: sticky;
+  top: 0;
+  flex: none;
+  align-self: start;
+  box-sizing: border-box;
+  width: 250px;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  background: var(--bg);
+  color: inherit;
+}
+
+.sidebar[open] + main { border-left: 1px solid var(--press); }
+.sidebar > div { padding: 12px; }
+.sidebar .btn:not(.btn-icon, .btn-main) { grid-template-columns: minmax(0, 1fr); justify-items: start; width: 100%; padding: 0 8px; }
+.sidebar .btn > span { max-width: 100%; }
+.sidebar hr { margin: 12px 0; border: 0; border-top: 1px solid var(--press); }
+.sidebar h2 { margin: 0 8px; font-size: 14px; }
+.sidebar .search { margin: 4px 0 8px; }
+.sidebar ul { margin: 0; padding: 0; list-style: none; }
+.side-row { display: flex; align-items: center; justify-content: space-between; }
+.side-row .btn:not(.btn-icon) { width: auto; }
+
+.cut { overflow: hidden; text-overflow: ellipsis; }
+
+.tiny-thumb { flex: none; box-sizing: border-box; width: 24px; height: 24px; object-fit: cover; background: var(--press); }
+svg.tiny-thumb { padding: 4px; }
+
+@media (max-width: 768px) {
+  .sidebar:not(:modal) { display: none; }
+  .sidebar:modal {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(300px, 85vw);
+    height: 100dvh;
+    max-height: none;
+    transition: translate .15s;
+    @starting-style { translate: -100%; }
+  }
+  .sidebar::backdrop { background: rgb(0 0 0 / .6); }
+  .sidebar .side-close { display: inline-grid; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar:modal { transition: none; }
+}
+
+@media (max-width: 640px) {
+  .header { grid-template-columns: auto 1fr; gap: 2px; padding: 8px; }
+  .header > div { gap: 2px; }
+  .header .btn:not(.btn-icon) { padding: 0 8px; }
+  .header .search, .no-phone { display: none; }
+  .phone { display: inline-grid; }
+  .logo { font-size: 15px; }
+}

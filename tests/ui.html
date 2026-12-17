@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Every button in every state, and sample cards. Not part of the live site. Icons are from tabler/tabler-icons (MIT) -->
+<!-- The header, the sidebar, every button in every state, and sample cards. Not part of the live site. Icons are from tabler/tabler-icons (MIT) -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -14,29 +14,48 @@
     #card-states p { margin: 0 0 4px; font-size: 14px; }
     .scroll { overflow-x: auto; }
     td, th { padding: 6px 12px 6px 4px; text-align: left; font-size: 14px; font-weight: normal; }
+    .sidebar p { margin: 8px; font-size: 14px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; }
     .status { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
     svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   </style>
 </head>
 <body>
-  <svg hidden>
+  <svg style="display: none">
     <symbol id="player-play" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 4v16l13 -8l-13 -8"/></symbol>
     <symbol id="git-fork" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2"/><path d="M12 12l0 4"/></symbol>
     <symbol id="thumb-up" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/></symbol>
     <symbol id="users" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
+    <symbol id="menu-2" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
+    <symbol id="news" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1 -4 0v-13a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1v12a3 3 0 0 0 3 3h11"/><path d="M8 8l4 0"/><path d="M8 12l4 0"/><path d="M8 16l4 0"/></symbol>
+    <symbol id="world" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></symbol>
     <symbol id="trash" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
     <symbol id="circle-x" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M10 10l4 4m0 -4l-4 4"/></symbol>
     <symbol id="alert-triangle" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0"/><path d="M12 16h.01"/></symbol>
     <symbol id="info-circle" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></symbol>
     <symbol id="circle-check" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/></symbol>
   </svg>
+  <div id="header"></div>
+  <div class="layout">
+  <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main>
     <h1>UI test</h1>
     <div class="row" id="theme">
       <button class="btn is-selected" data-theme=""><span>System</span></button>
       <button class="btn" data-theme="light"><span>Light</span></button>
       <button class="btn" data-theme="dark"><span>Dark</span></button>
+    </div>
+
+    <h2>Header and sidebar</h2>
+    <p class="quiet">Switch between who is looking at the page.</p>
+    <div class="row" id="who">
+      <button class="btn is-selected" data-who="user"><span>Logged in</span></button>
+      <button class="btn" data-who="fresh"><span>No programs yet</span></button>
+      <button class="btn" data-who="out"><span>Logged out</span></button>
     </div>
 
     <h2>Text</h2>
@@ -62,11 +81,32 @@
     <p class="status" style="color: var(--info)"><svg><use href="#info-circle"/></svg>Info: forked from another program</p>
     <p class="status" style="color: var(--good)"><svg><use href="#circle-check"/></svg>Saved</p>
   </main>
+  </div>
 
   <script>
     const $ = id => document.getElementById(id);
     const kinds = { Main: ["btn-main", "player-play", "Run"], Secondary: ["btn-second", "git-fork", "Fork"], Ghost: ["", "git-fork", "Fork"], Danger: ["btn-danger", "trash", "Delete"] };
     const states = ["normal", "hovered", "pressed", "selected", "disabled", "loading"];
+
+    const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
+    const header = user => `<header class="header">
+      <div>
+        <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side">${icon("menu-2")}</button>
+        <a class="logo" href="#home">RunThisThing</a>
+      </div>
+      <form class="search" role="search" action="#search">
+        ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search programs">
+      </form>
+      <div>
+        <a class="btn btn-icon phone" href="#search" aria-label="Search">${icon("search")}</a>
+        <a class="btn ${user ? "btn-main" : "btn-second"} no-phone" href="#new"><span>${icon("plus")}New program</span></a>
+        ${user ? `<a class="btn btn-main btn-icon phone" href="#new" aria-label="New program">${icon("plus")}</a>
+        <button class="btn btn-icon" aria-label="Notifications, ${user.unread} new">${icon("bell")}<span class="badge">${user.unread}</span></button>
+        <button class="btn btn-icon" aria-label="Your profile"><span class="avatar">${user.name[0].toUpperCase()}</span></button>` :
+        `<a class="btn" href="#signin"><span>Sign in</span></a>
+        <a class="btn btn-main" href="#signup"><span>Sign up</span></a>`}
+      </div>
+    </header>`;
 
     const button = ([kind, icon, label], state) =>
       `<button class="btn ${kind} can-load is-${state}" ${state === "disabled" || state === "loading" ? "disabled" : ""}><span><svg><use href="#${icon}"/></svg>${label}</span></button>`;
@@ -76,7 +116,7 @@
       Object.entries(kinds).map(([name, k]) => `<tr><th>${name}</th>${states.map(s =>
         `<td>${s === "selected" && /main|danger/.test(k[0]) ? "" : button(k, s)}</td>`).join("")}</tr>`).join("");
 
-    $("tabs").innerHTML = ["Run", "Code", "Docs", "Community", "Forks", "Developers"]
+    $("tabs").innerHTML = ["Run", "Code", "Docs", "Discussion", "Forks", "Developers"]
       .map((t, i) => `<button class="btn ${i ? "" : "is-selected"}"><span>${t}</span></button>`).join("");
 
     // fake programs, delete later
@@ -111,6 +151,72 @@
     };
     pick($("tabs"));
     pick($("theme"), b => document.documentElement.dataset.theme = b.dataset.theme);
+
+    // more fake programs, delete later
+    const square = hue => art(24, 24, `<path fill="hsl(${hue} 60% 45%)" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="6" fill="#fff"/>`);
+    const mine = ["Space Dodge", "Hills", "Circles", "Snake but worse", "A really long program name that won't fit", "Untitled", "Clock", "Maze", "Paint", "Pong", "Fireworks", "Calculator", "Rain", "Tic tac toe"]
+      .map((name, i) => [name, i === 5 ? "" : square(i * 47)]);
+
+    const sidebar = programs => `<div>
+      <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
+      <nav id="pages" aria-label="Site">
+        <a class="btn is-selected" aria-current="page" href="#news"><span>${icon("news")}News</span></a>
+        <a class="btn" href="#community"><span>${icon("world")}Community</span></a>
+      </nav>
+      <hr>
+      ${!programs ? `<p class="quiet">Sign up to save your programs.</p><a class="btn btn-main" href="#signup"><span>Sign up</span></a>` : `
+      <div class="side-row"><h2>Your programs</h2><a class="btn btn-icon" href="#new" aria-label="New program">${icon("plus")}</a></div>
+      ${programs.length > 10 ? `<div class="search">${icon("search")}<input type="search" id="find" placeholder="Find a program" aria-label="Find a program"></div>` : ""}
+      <ul id="mine"></ul>
+      <p class="quiet" id="none" hidden></p>
+      <div class="side-row">
+        <button class="btn" id="more"><span>Show more</span></button>
+        ${programs.length ? `<a class="btn" href="#all"><span>View all</span></a>` : ""}
+      </div>`}
+    </div>`;
+
+    const side = $("side");
+    const small = matchMedia("(max-width: 768px)");
+    const sync = () => $("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open;
+
+    const show = who => {
+      const programs = { user: mine, fresh: [], out: null }[who];
+      $("header").innerHTML = header(programs && { name: "orbitkid", unread: 3 });
+      side.innerHTML = sidebar(programs);
+
+      $("menu").onclick = () => {
+        if (small.matches) { side.close(); side.showModal(); }
+        else side.open = !side.open;
+        sync();
+      };
+      $("close").onclick = () => side.close();
+      pick($("pages"), b => {
+        side.querySelector("[aria-current]").removeAttribute("aria-current");
+        b.ariaCurrent = "page";
+      });
+      sync();
+      if (!programs) return;
+
+      let max = 5;
+      const list = () => {
+        const find = $("find")?.value.trim().toLowerCase() ?? "";
+        const found = programs.filter(([name]) => name.toLowerCase().includes(find));
+        $("mine").innerHTML = found.slice(0, max).map(([name, img]) => `<li><a class="btn" href="#program" title="${name}"><span>
+          ${img ? `<img class="tiny-thumb" src="${img}" alt="">` : `<svg class="tiny-thumb" aria-hidden="true"><use href="#player-play"/></svg>`}<span class="cut">${name}</span></span></a></li>`).join("");
+        $("more").hidden = found.length <= max;
+        $("none").hidden = found.length > 0;
+        $("none").textContent = programs.length ? "Nothing found." : "Programs you make will show up here.";
+      };
+      $("more").onclick = () => { max += 5; list(); };
+      if ($("find")) $("find").oninput = () => { max = 5; list(); };
+      list();
+    };
+
+    side.onclose = sync;
+    side.onclick = e => e.target === side && side.matches(":modal") && side.close();
+    small.onchange = () => { side.close(); side.open = !small.matches; sync(); };
+    pick($("who"), b => show(b.dataset.who));
+    show("user");
 
     $("load").onclick = e => {
       const b = e.currentTarget;
