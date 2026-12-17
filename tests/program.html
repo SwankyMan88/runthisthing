@@ -41,8 +41,12 @@
         const { listDocs, showDocs } = await import("/src/client/docs.ts");
         document.title = p.name;
         const tabs = ["Run", "Code", ...(listDocs(Object.keys(p.files)).length ? ["Docs"] : []), "Forks", ...(p.everSuggested ? ["Suggestions"] : []), "Developers"];
-        programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t), counts: { Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
-        const tell = error => error && alert(error); // TODO: a nicer message
+        const tell = error => !!error && (alert(error), true); // TODO: a nicer message
+        const onLike = async on => {
+          if (!me.name) return void (location.href = "account.html");
+          return !tell((await api(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
+        };
+        programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t), counts: { Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
         const forkIt = async () => {
           const changed = !p.canSave && document.querySelector(".save:enabled");
           if (changed) return changed.click(); // takes your changes along

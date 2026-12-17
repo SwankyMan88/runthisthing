@@ -240,3 +240,18 @@ test("thumbnails", async () => {
   assert.equal((await look((await call("POST", `/${plain}/fork`, "b", {})).data.id)).img, "");
   close();
 });
+
+test("thumbs-up", async () => {
+  const { call, close } = await start();
+  const { id } = (await call("POST", "/", "a", { name: "x", files })).data;
+  const like = async (who: string, method = "PUT") => (await call(method, `/${id}/like`, who, {})).status;
+  const look = async (who: string) => { const { likes, liked } = (await call("GET", "/" + id, who)).data; return [likes, liked]; };
+  assert.deepEqual([await like(""), await like("nameless"), await like("a")], [401, 403, 403]);
+  await like("b");
+  await like("b");
+  await like("c");
+  assert.deepEqual([await look("b"), await look("a")], [[2, true], [2, false]]);
+  await like("b", "DELETE");
+  assert.deepEqual(await look("b"), [1, false]);
+  close();
+});

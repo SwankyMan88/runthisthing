@@ -214,11 +214,22 @@ const programTop = (selected, name, real) => {
     ${tabs.map(([tab, image, to, n]) => `<a class="btn ${tab === selected ? "is-selected" : ""}" ${tab === selected ? 'aria-current="page"' : ""} href="${to}" aria-label="${tab}${n ? `, ${n}` : ""}" title="${tab}"><span>${icon(image)}<span class="word">${tab}${n ? ` <span class="quiet">${n}</span>` : ""}</span></span></a>`).join("")}
   </nav>`;
   $("name").textContent = name;
-  if (real) $("like").remove(); // TODO: thumbs-up
-  else $("like").onclick = e => {
-    const on = e.currentTarget.classList.toggle("is-selected");
-    e.currentTarget.ariaPressed = on;
-    $("likes").textContent = 342 + on;
+  const like = $("like"), others = real ? real.likes - real.liked : 342;
+  const setLike = on => {
+    like.classList.toggle("is-selected", on);
+    like.ariaPressed = on;
+    $("likes").textContent = short.format(others + on);
+  };
+  setLike(!!real?.liked);
+  like.disabled = !!real?.canSave;
+  let waiting;
+  like.onclick = async () => {
+    if (waiting) return;
+    waiting = true;
+    const on = like.ariaPressed !== "true";
+    setLike(on);
+    if (real && !await real.onLike(on)) setLike(!on);
+    waiting = false;
   };
   for (const b of document.querySelectorAll(".share")) b.onclick = async () => {
     await navigator.clipboard.writeText(location.href);

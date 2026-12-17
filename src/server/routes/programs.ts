@@ -66,24 +66,39 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
         (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
+        (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
         (SELECT count(*) FROM developers WHERE program = p.id) AS developers
       FROM programs p JOIN people o ON o.id = p.owner LEFT JOIN programs f ON f.id = p.forked_from LEFT JOIN people fo ON fo.id = f.owner
       WHERE p.id = ?`).bind(id).first<{ owner?: string }>();
     if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     const person = await userId(req);
-    const [files, developer] = await Promise.all([
+    const [files, developer, liked] = await Promise.all([
       db.prepare("SELECT path, text FROM files WHERE program = ?").bind(id).all<{ path: string; text: string }>(),
       canSave(id, person),
+      db.prepare("SELECT 1 FROM likes WHERE program = ? AND person = ?").bind(id, person ?? "").first(),
     ]);
     const isOwner = program.owner === person;
     delete program.owner;
-    res.json({ ...program, isOwner, canSave: !!developer, files: Object.fromEntries(files.results.map(f => [f.path, f.text])) });
+    res.json({ ...program, isOwner, canSave: !!developer, liked: !!liked, files: Object.fromEntries(files.results.map(f => [f.path, f.text])) });
   });
 
   router.get("/:id/thumb", async (req, res) => {
     const found = await db.prepare("SELECT jpeg FROM thumbnails WHERE program = ?").bind(req.params.id).first<{ jpeg: string }>();
     if (!found) return void res.sendStatus(404);
     res.set({ "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" }).type("jpeg").send(Buffer.from(found.jpeg, "base64"));
+  });
+
+  router.put("/:id/like", async (req, res) => {
+    const { id } = req.params, person = await userId(req);
+    if (!person) return void res.status(401).json({ error: "Sign in to give a thumbs-up." });
+    if (!await named(person)) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    if (await canSave(id, person)) return void res.status(403).json({ error: "You can't give your own program a thumbs-up." });
+    await db.prepare("INSERT INTO likes (program, person) SELECT id, ?2 FROM programs WHERE id = ?1 ON CONFLICT DO NOTHING").bind(id, person).run();
+    res.json({});
+  });
+  router.delete("/:id/like", async (req, res) => {
+    await db.prepare("DELETE FROM likes WHERE program = ? AND person = ?").bind(req.params.id, await userId(req) ?? "").run();
+    res.json({});
   });
 
   router.get("/:id/forks", async (req, res) => {
