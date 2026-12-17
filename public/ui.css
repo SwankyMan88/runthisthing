@@ -314,7 +314,7 @@ img.avatar { object-fit: cover; }
 .tiny-thumb { flex: none; box-sizing: border-box; width: 24px; height: 24px; object-fit: cover; background: var(--press); }
 svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 479px) {
   .sidebar:not(:modal) { display: none; }
   .sidebar:modal {
     position: fixed;
@@ -670,4 +670,30 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .doc-tabs .more > div { box-sizing: border-box; max-width: calc(100vw - 16px); }
   .doc-tabs > .is-known .cut { display: none; }
   .runner { --fill-h: max(300px, 100dvh - 230px); }
+}
+
+/* phones on their side. There's almost no height, so the name and tabs share a line */
+@media (max-height: 479px) {
+  .header { padding-block: 4px; }
+  .program { padding-block: 8px; }
+  :has(> .program-tabs) { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .program-top { display: contents; }
+  .program-name { display: block; flex: 0 1 auto; max-width: 30%; }
+  .program-name h1 { display: block; overflow: hidden; font-size: 18px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .program-name p { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .program-tabs { flex: 1; flex-wrap: nowrap; min-width: 0; margin: 0; }
+  .program-top > .program-do { order: 1; flex: none; gap: 4px; }
+  .program-top .program-do > .no-phone.no-phone { display: none; }
+  .program-top .program-do .more { display: block; }
+  .under-tabs { padding-top: 8px; }
+
+  /* the program gets the whole screen, minus its own buttons */
+  .runner { --room: max(200px, 100dvh - 62px); --fill-h: var(--room); scroll-margin: 4px; }
+  .runner:has(.console:not([hidden])) { --room: max(200px, 100dvh - 62px); --fill-h: var(--room); }
+  .console-lines { height: 110px; }
+
+  .profile-top { padding: 12px; }
+  .profile-who .avatar { width: 64px; height: 64px; font-size: 28px; }
+  .profile-bio, .profile-stats { margin-top: 8px; }
+  .post-card { width: min(180px, 100%); }
 }

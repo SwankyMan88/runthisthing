@@ -12,7 +12,7 @@ import { FileIcon, Icon } from "./Icon.tsx";
 
 type Pane = "files" | "code" | "program";
 
-const small = matchMedia("(max-width: 768px)");
+const small = matchMedia("(max-width: 768px), (max-height: 479px)");
 const watchSmall = (change: () => void) => {
   small.addEventListener("change", change);
   return () => small.removeEventListener("change", change);

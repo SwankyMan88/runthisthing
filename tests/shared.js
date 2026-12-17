@@ -139,7 +139,7 @@ const sidebar = (programs, page) => `<div>
 </div>`;
 
 const side = $("side");
-const small = matchMedia("(max-width: 768px)");
+const small = matchMedia("(max-width: 768px), (max-height: 479px)");
 const sync = () => $("menu").ariaExpanded = small.matches ? side.matches(":modal") : side.open;
 
 const show = (who, page) => {

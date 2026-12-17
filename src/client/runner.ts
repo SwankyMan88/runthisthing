@@ -54,7 +54,8 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
   const clear = () => { lines.replaceChildren(); setErrors(0); };
 
   // phones and tablets shrink a canvas so all of it fits, and so does the Code screen. The Run screen scrolls on computers
-  const touch = matchMedia("(max-width: 640px), (pointer: coarse)");
+  const touch = matchMedia("(max-width: 640px), (max-height: 479px), (pointer: coarse)");
+  const sideways = matchMedia("(max-height: 479px)");
   const fit = () => {
     const on = frame && cover.hidden;
     const w = on ? parseFloat(frame!.style.width) : program.size?.[0];
@@ -87,6 +88,7 @@ export function createRunner(root: HTMLElement, { pane = false } = {}) {
     if (focus) next.onload = e => (e.target as HTMLIFrameElement).focus();
     screen.append(next);
     stopButton.disabled = restartButton.disabled = false;
+    if (sideways.matches && !pane) root.scrollIntoView({ block: "start" }); // so the program fills the screen
   };
 
   // no size means it's a normal page, so it fills the room. So does a canvas that's already exactly that big
