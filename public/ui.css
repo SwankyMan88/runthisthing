@@ -1,4 +1,4 @@
-/* Colors and buttons for the whole site */
+/* Colors, buttons and cards for the whole site */
 
 :root {
   color-scheme: light dark;
@@ -8,6 +8,9 @@
   --border: light-dark(#767676, #8f8f8f);
   --hover: light-dark(#ebebeb, #303030);
   --press: light-dark(#d6d6d6, #424242);
+  --card: light-dark(#ebebeb, #2e2e2e);
+  --card-hover: light-dark(#dedede, #3a3a3a);
+  --card-press: light-dark(#cfcfcf, #484848);
   --off: light-dark(#e6e6e6, #303030);
   --off-text: light-dark(#757575, #949494);
 
@@ -105,3 +108,87 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .is-loading::after { animation: none; }
 }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 16px;
+}
+
+.card {
+  position: relative;
+  min-width: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--card);
+  font-size: 14px;
+}
+
+.card:is(:hover, .is-hovered) { background: var(--card-hover); }
+.card:is(:active, .is-pressed) { background: var(--card-press); }
+
+/* drawn on top so the thumbnail doesn't cover it */
+.card.is-selected::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--select);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* put inert on these too so Tab skips them */
+.card:is(.is-disabled, .is-loading) {
+  --quiet: var(--off-text);
+  background: var(--off);
+  color: var(--off-text);
+  pointer-events: none;
+}
+
+.card.is-disabled .card-thumb { filter: grayscale(1); opacity: .4; }
+.card.is-loading > * { visibility: hidden; }
+.card.is-loading::after {
+  content: "Loading...";
+  position: absolute;
+  inset: 0 0 35%;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+}
+
+.card-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: var(--press);
+}
+
+.card-empty { display: grid; place-items: center; color: var(--quiet); }
+.card-empty svg { width: 40%; height: 40%; stroke-width: 1.5; }
+
+.card-info { padding: 10px 12px; }
+
+.card a {
+  display: block;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-name { color: inherit; font-size: 16px; font-weight: 600; }
+
+/* makes the whole card open the program */
+.card-name::after { content: ""; position: absolute; inset: 0; }
+
+.card-by { position: relative; z-index: 1; width: fit-content; max-width: 100%; color: var(--quiet); }
+.card-by:hover { text-decoration: underline; }
+.card-by:focus-visible { outline: 2px solid var(--select); }
+
+.card-name:focus-visible { outline: none; }
+.card:has(.card-name:focus-visible) { outline: 2px solid var(--select); outline-offset: 2px; }
+
+.card-counts { display: flex; justify-content: center; gap: 10px; margin: 6px -8px 0; font-size: 13px; color: var(--quiet); }
+.card-counts span { display: flex; align-items: center; gap: 3px; }
+.card-counts svg { width: 16px; height: 16px; }
