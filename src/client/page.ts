@@ -12,6 +12,7 @@ document.body.insertAdjacentHTML("afterbegin", `<svg style="display: none">
   <symbol id="search" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></symbol>
   <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
   <symbol id="bell" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
+  <symbol id="school" viewBox="0 0 24 24"><path d="M22 9l-10 -4l-10 4l10 4l10 -4v6"/><path d="M6 10.6v5.4a6 3 0 0 0 12 0v-5.4"/></symbol>
   <symbol id="news" viewBox="0 0 24 24"><path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1 -4 0v-13a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1v12a3 3 0 0 0 3 3h11"/><path d="M8 8l4 0"/><path d="M8 12l4 0"/><path d="M8 16l4 0"/></symbol>
   <symbol id="world" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></symbol>
   <symbol id="x" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></symbol>
@@ -86,6 +87,8 @@ export const pick = (row: HTMLElement, then?: (b: HTMLButtonElement) => void) =>
   then?.(b);
 };
 export const short = new Intl.NumberFormat("en", { notation: "compact" });
+/** Sends you to another page and never finishes, so nothing after it runs */
+export const leave = (to: string) => (location.replace(to), new Promise<never>(() => {}));
 export const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 export const ago = (date: Date) => `<time datetime="${date.toISOString()}" title="${date.toLocaleString()}">${words(date)}</time>`;
@@ -93,7 +96,7 @@ export const ago = (date: Date) => `<time datetime="${date.toISOString()}" title
 const sidebar = (programs: Me["programs"], page?: string) => `<div>
   <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
-    ${([["news", "News", "/news"], ["world", "Community", "/community"]] as const).map(([image, name, to]) => {
+    ${([["news", "News", "/news"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => {
       const here = name.toLowerCase() === page;
       return `<a class="btn${here ? " is-selected" : ""}" ${here ? 'aria-current="page"' : ""} href="${to}"><span>${icon(image)}${name}</span></a>`;
     }).join("")}

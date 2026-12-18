@@ -1,15 +1,15 @@
 // The Reports page, for moderators
 import { api } from "./account/account.ts";
-import { $, ago, esc, show } from "./page.ts";
+import { $, ago, esc, leave, show } from "./page.ts";
 
 const { data: me } = await api("/me");
-if (!me.name) location.replace("/account?next=/reports");
+if (!me.name) await leave("/account?next=/reports");
 show(me);
 
 const nothing = `<p class="quiet">Nothing to look at.</p>`;
-const { data, error } = me.name ? await api("/reports") : { data: [], error: "" };
+const { data, error } = await api("/reports");
 if (error) $("list").textContent = error;
-else if (me.name && !data.length) $("list").innerHTML = nothing;
+else if (!data.length) $("list").innerHTML = nothing;
 
 const person = (name: string) => `<a href="/me?${encodeURIComponent(name)}">${esc(name)}</a>`;
 const what = (r: any) => (({

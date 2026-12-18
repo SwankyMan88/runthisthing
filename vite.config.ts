@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react";
 import { existsSync, readdirSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
-// /news opens news.html, same as the live site. Ones that aren't in pages/ yet come from tests/
+// /news opens news.html, same as the live site. The ones with made-up data come from tests/
 const names: Plugin = {
   name: "names",
   configureServer: server => void server.middlewares.use((req, _res, next) => {

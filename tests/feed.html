@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- The real News page, or ?fake for one full of made-up posts. Needs npm run dev, and npm run server for the real one -->
+<!-- News full of made-up posts. Needs npm run dev -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>News page test</title>
+  <title>Fake News page</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/ui.css">
 </head>
@@ -16,7 +16,7 @@
     <div class="page-top"><h1>News</h1></div>
     <div id="feed"></div>
 
-    <div id="fake" hidden><p class="quiet">Test versions, not part of the page:</p>
+    <div id="fake"><p class="quiet">Test versions, not part of the page:</p>
     <div class="program-do" id="try">
       <button class="btn is-selected" value="user"><span>Signed in</span></button>
       <button class="btn" value="new"><span>Follows nobody</span></button>
@@ -28,21 +28,7 @@
 
   <script type="module" src="/tests/shared.js"></script>
   <script type="module">
-    import { api } from "/src/client/account/account.ts";
-    import { loadPosts, openNews } from "/src/client/news/News.tsx";
-    import { saveFollow } from "/src/client/people/bond.ts";
-
-    const fake = location.search === "?fake";
-    if (!fake) {
-      const [{ data: me }, { posts, error }, { data: invites }] = await Promise.all([api("/me"), loadPosts(), api("/programs/invites")]);
-      show(me.name ? me : "out", "news");
-      if (Array.isArray(invites)) for (const i of invites) posts.push({
-        id: "i" + i.id, by: i.by, at: new Date(i.created), text: "", up: 0, down: 0, did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: i.img, url: "/program?" + i.id },
-        answer: async yes => (await api(`/programs/${i.id}/${yes ? "join" : "leave"}`, {})).error,
-      });
-      if (error) $("feed").textContent = error;
-      else openNews($("feed"), { user: me.name, img: me.img, bonds: Object.fromEntries(posts.filter(p => p.bond).map(p => [p.by, p.bond])), follow: saveFollow, programs: (me.programs ?? []).map(p => ({ ...p, url: "/program?" + p.id })), start: posts, saves: true });
-    }
+    import { openNews } from "/src/client/news/News.tsx";
 
     // fake posts, delete later
     const at = hours => new Date(Date.now() - hours * 3600000);
@@ -92,10 +78,7 @@
       });
     };
     pick($("try"), b => open(b.value));
-    if (fake) {
-      $("fake").hidden = false;
-      open("user");
-    }
+    open("user");
   </script>
 </body>
 </html>
