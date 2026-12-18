@@ -1,7 +1,8 @@
 // News posts. Their comments are in comments.ts
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { badText, flag, reportFrom, textFrom } from "./comments.ts";
+import { report } from "../things.ts";
+import { badText, flag, textFrom } from "./comments.ts";
 import { img } from "./programs.ts";
 
 export function posts(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
@@ -78,14 +79,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
   });
 
   router.post("/:id/report", async (req, res) => {
-    const said = reportFrom(req.body);
-    if (!said) return void res.status(400).json({ error: "Pick what's wrong with it." });
-    const { meta } = await db.prepare(`
-      INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, 'post', CAST(w.id AS TEXT), ?3, ?4
-      FROM posts w JOIN people o ON o.id = ?2 WHERE w.id = ?1 AND w.author <> ?2
-      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(req.params.id, await userId(req) ?? "", said.reason, said.details).run();
-    if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or it might be gone already." });
-    res.json({});
+    await report(db, res, "post", req.params.id, await userId(req), req.body);
   });
 
   return router;

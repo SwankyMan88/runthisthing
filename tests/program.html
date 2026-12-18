@@ -64,12 +64,8 @@
         if (p.reported) reported();
         for (const b of document.querySelectorAll(".report")) b.onclick = async () => {
           if (!me.name) return location.href = "account.html";
-          const [{ createElement }, { createRoot }, { Ask }] = await Promise.all([import("react"), import("react-dom/client"), import("/src/client/comments/parts.tsx")]);
-          const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
-          root.render(createElement(Ask, {
-            what: "report", thing: "program", by: p.by, onClose: () => { root.unmount(); box.remove(); },
-            onReport: async (reason, details) => { if (!tell((await api(`/programs/${id}/report`, { reason, details })).error)) reported(); },
-          }));
+          const { askReport } = await import("/src/client/comments/parts.tsx");
+          askReport("program", p.by, async (reason, details) => { if (!tell((await api(`/programs/${id}/report`, { reason, details })).error)) reported(); });
         };
         for (const b of document.querySelectorAll(".suggest")) b.onclick = async () => {
           if (p.canSave && document.querySelector(".save:enabled")) return tell("Save your changes first.");

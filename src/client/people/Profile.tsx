@@ -1,6 +1,7 @@
 // Someone's profile: who they are, their programs, and the people they know
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { urgent } from "../../reasons.ts";
 import { Avatar, Card, compact, type Program } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
 import { Ask, showModal } from "../comments/parts.tsx";
@@ -28,7 +29,7 @@ type Props = {
 
 const step = 24;
 const views: View[] = ["friends", "followers", "following"];
-const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Under 13", "Something else"];
+const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Under 13", ...urgent, "Something else"];
 
 export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);

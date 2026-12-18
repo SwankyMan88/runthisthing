@@ -6,11 +6,12 @@ import { test } from "node:test";
 import express from "express";
 import { filesError, sameFiles } from "../src/client/editor/files.ts";
 import { merge } from "../src/client/program/merge.ts";
+import { alertModerators, cleanUp } from "../src/server/chores.ts";
 import { comments } from "../src/server/routes/comments.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
 import { programs } from "../src/server/routes/programs.ts";
-import { reports } from "../src/server/routes/reports.ts";
+import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
 import { teams } from "../src/server/routes/teams.ts";
 
@@ -38,7 +39,7 @@ async function start() {
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" })).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), reports(fakeD1(db), who), notifications(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who), reports(fakeD1(db), who), notifications(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -630,5 +631,114 @@ test("teams", async () => {
   assert.equal(await status("POST", "/teams/Rockets/invites", "a", { name: "mossy" }), 403);
   assert.deepEqual([await status("PATCH", "/teams/Rockets", "a", { bio: "new" }), (await team()).bio], [200, "new"]);
   assert.deepEqual([await status("DELETE", "/teams/Rockets", "b"), await status("DELETE", "/teams/Rockets", "a"), (await call("GET", "/teams/Rockets", "a")).status], [403, 200, 404]);
+  close();
+});
+
+test("teams and suggestions can be reported and removed", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  const program = (await call("POST", "/", "a", { name: "x", files })).data;
+  const fork = (await call("POST", `/${program.id}/fork`, "b", {})).data.id;
+  await call("PUT", `/${fork}/files`, "b", { base: (await call("GET", "/" + fork, "b")).data.updated, files: { "index.html": "bad" } });
+  const n = (await call("POST", `/${fork}/suggest`, "b", { note: "rude note" })).data.id, at = `/${program.id}/suggestions/${n}`;
+  await call("POST", "/teams", "b", { name: "rude-team", bio: "rude bio" });
+  const report = async (who: string, path: string) => (await call("POST", path + "/report", who, { reason: "Spam" })).status;
+  assert.deepEqual([await report("b", at), await report("a", at), await report("b", "/teams/rude-team"), await report("a", "/teams/rude-team"), await report("a", "/teams/nope")], [403, 200, 403, 200, 403]);
+  assert.deepEqual([(await call("GET", at, "a")).data.reported, (await call("GET", at, "c")).data.reported, (await call("GET", "/teams/rude-team", "a")).data.reported, (await call("GET", "/teams/rude-team")).data.reported], [true, false, true, false]);
+  const all = (await call("GET", "/reports", "c")).data;
+  assert.deepEqual(all.map((r: any) => [r.kind, r.text, r.by, r.gone]).sort(), [["suggestion", "rude note", "mossy", 0], ["team", "rude bio", "mossy", 0]]);
+  assert.deepEqual([(await call("GET", "/me", "c")).data.reports, (await call("GET", "/me", "a")).data.reports], [2, 0]);
+  for (const r of all) assert.equal((await call("POST", `/reports/${r.kind}/${r.target}`, "c", { remove: true })).status, 200);
+  assert.deepEqual([(await call("GET", at)).status, (await call("GET", "/teams/rude-team")).status, (await call("GET", "/" + fork)).status], [404, 404, 200]);
+  assert.deepEqual((await call("GET", "/notifications", "b")).data.filter((n: any) => n.kind === "removed").map((n: any) => [n.removedKind, n.text]).sort(), [["suggestion", "rude note"], ["team", "rude-team"]]);
+  close();
+});
+
+test("suspending people and resetting names", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  const post = async (who: string, text = "hi") => await call("POST", "/posts", who, { text });
+  const id = (await post("a", "rude")).data.id, act = (kind: string, target: unknown, body: object) => call("POST", `/reports/${kind}/${target}`, "c", body);
+  await call("POST", `/posts/${id}/report`, "b", { reason: "Spam" });
+  assert.equal((await act("post", id, { suspend: 5 })).status, 400);
+  assert.equal((await act("post", id, { remove: true, suspend: 7 })).status, 200);
+  const no = await post("a");
+  assert.equal(no.status, 403);
+  assert.match(no.data.error, /suspended until \w+ \d+, \d{4}/);
+  assert.deepEqual([(await call("GET", "/posts", "a")).status, (await post("b")).status], [200, 201]);
+  assert.equal((await call("POST", "/people/mossy/report", "a", { reason: "Spam" })).status, 200); // still lets them ask for help
+  assert.deepEqual((await call("GET", "/notifications", "a")).data.map((n: any) => n.removedKind).sort(), ["post", "suspended"]);
+  assert.deepEqual([(await call("GET", "/suspensions", "b")).status, (await call("GET", "/suspensions", "c")).data.map((s: any) => [s.name, s.by])], [403, [["orbitkid", "newperson"]]]);
+  db.exec("UPDATE suspensions SET until = 1");
+  assert.equal((await post("a")).status, 201); // it ran out
+
+  await act("person", "b", { suspend: 0 });
+  assert.deepEqual([(await post("b")).data.error, (await call("DELETE", "/suspensions/mossy", "b")).status], ["Your account is suspended.", 403]);
+  await call("DELETE", "/suspensions/mossy", "c");
+  assert.equal((await post("b")).status, 201);
+
+  // never a moderator
+  await call("POST", "/people/newperson/report", "a", { reason: "Spam" });
+  await act("person", "c", { suspend: 0 });
+  assert.equal((await post("c")).status, 201);
+
+  await call("POST", "/people/orbitkid/report", "b", { reason: "The name or bio isn't appropriate" });
+  assert.equal((await act("person", "a", { remove: "name" })).status, 200);
+  assert.match((await call("GET", "/me", "a")).data.name, /^user-[0-9a-f]{8}$/);
+  assert.deepEqual((await call("GET", "/notifications", "a")).data.find((n: any) => n.removedKind === "name").text, "orbitkid");
+  close();
+});
+
+test("urgent reports save a copy and email moderators, and old things get cleaned up", async () => {
+  const { call, db, close } = await start();
+  db.exec(`INSERT INTO moderators (person) VALUES ('c');
+    INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('a', '', 'a@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0);
+    INSERT INTO session (id, expiresAt, token, createdAt, updatedAt, ipAddress, userAgent, userId) VALUES ('old', '2020-01-01T00:00:00.000Z', 't1', 0, 0, '1.1.1.1', 'x', 'a'), ('new', '2099-01-01T00:00:00.000Z', 't2', 0, 0, '2.2.2.2', 'x', 'a')`);
+  const make = async (text: string) => (await call("POST", "/posts", "a", { text })).data.id;
+  const copies = () => db.prepare("SELECT target, name, email, content, reason, sign_ins FROM evidence ORDER BY id").all() as any[];
+  const report = async (id: number, reason: string, who = "b") => (await call("POST", `/posts/${id}/report`, who, { reason })).status;
+
+  const bad = await make("a threat"), fine = await make("fine"), spam = await make("spam");
+  for (const who of ["b", "c"]) await report(bad, "Threats or violence", who);
+  await report(fine, "Sexual content or a child in danger");
+  await report(spam, "Spam");
+  assert.deepEqual(copies().map(c => [c.content, c.name, c.email, c.reason]), [["a threat", "orbitkid", "a@x", "Threats or violence"], ["fine", "orbitkid", "a@x", "Sexual content or a child in danger"]]);
+  assert.deepEqual(JSON.parse(copies()[0].sign_ins).map((s: any) => s.ip).sort(), ["1.1.1.1", "2.2.2.2"]);
+
+  // urgent ones come first, and deleting it doesn't hide who it was
+  await call("DELETE", "/posts/" + bad, "a");
+  const [first] = (await call("GET", "/reports", "c")).data;
+  assert.deepEqual([first.target, first.gone, first.saved, first.by], [String(bad), 1, 1, "orbitkid"]);
+
+  const mail: string[] = [], d1 = fakeD1(db), send = async (to: string, email: { subject: string }) => { mail.push(`${to} ${email.subject}`); };
+  const now = Date.now();
+  await alertModerators(d1, "", async () => { throw new Error(); }, now);
+  await alertModerators(d1, "", send, now);
+  await report(await make("another"), "Self-harm or suicide");
+  await alertModerators(d1, "", send, now + 60000);
+  assert.deepEqual(mail, ["c@x 3 urgent reports"]);
+  await alertModerators(d1, "", send, now + 3700000);
+  assert.deepEqual(mail.slice(1), ["c@x Urgent report"]);
+
+  const act = (id: number, body: object) => call("POST", "/reports/post/" + id, "c", body);
+  await act(fine, {});
+  await act(spam, { remove: true, copy: true });
+  await act(bad, { suspend: 0 });
+  assert.deepEqual(copies().map(c => c.content), ["a threat", "spam"]);
+  db.exec(`DELETE FROM "user" WHERE id = 'a'`);
+  assert.equal(copies().length, 2);
+
+  db.exec("INSERT INTO people (id, name) VALUES ('d', 'fourth'); INSERT INTO \"user\" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('d', '', 'd@x', 1, 0, 0); INSERT INTO session (id, expiresAt, token, createdAt, updatedAt, userId) VALUES ('old', '2020-01-01T00:00:00.000Z', 't1', 0, 0, 'd'), ('new', '2099-01-01T00:00:00.000Z', 't2', 0, 0, 'd')");
+  await cleanUp(d1);
+  assert.deepEqual([db.prepare("SELECT id FROM session").all().map((s: any) => s.id), copies().length], [["new"], 2]);
+  await cleanUp(d1, now + 400 * 86400000);
+  assert.equal(copies().length, 0);
+
+  // remembers when you last used the site
+  await call("GET", "/me", "d");
+  assert.ok((db.prepare(`SELECT active FROM "user" WHERE id = 'd'`).get() as any).active >= now);
+
+  for (let i = 0; i < 60; i++) db.prepare("INSERT INTO reports (person, kind, target, reason) VALUES ('b', 'post', ?, 'Spam')").run("x" + i);
+  assert.equal(await report(await (async () => (await call("POST", "/posts", "c", { text: "x" })).data.id)(), "Spam"), 429);
   close();
 });

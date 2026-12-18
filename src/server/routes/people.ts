@@ -1,7 +1,7 @@
 // Profiles, and who's signed in
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
-import { reportFrom } from "./comments.ts";
+import { report } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { card, img, likeFrom } from "./programs.ts";
 
@@ -12,7 +12,9 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
-    const person = id && await db.prepare(`SELECT name, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator FROM people WHERE id = ?`).bind(id).first();
+    const person = id && await db.prepare(`SELECT name, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
+      iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL)), 0) AS reports FROM people WHERE id = ?`).bind(id).first();
+    if (id) await db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND coalesce(active, 0) < ?2 - 86400000`).bind(id, Date.now()).run();
     if (!person) return void res.json({ signedIn: !!id });
     const { results: programs } = await db.prepare(`SELECT p.id, p.name, ${img}, (SELECT name FROM people WHERE id = p.owner) AS by FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all();
     res.json({ signedIn: true, ...person, programs, unread: await unread(db, id) });
@@ -104,16 +106,10 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     res.json({});
   });
 
-  // goes by id, since names can change. TODO: somewhere for moderators to read these
+  // goes by id, since names can change
   router.post("/people/:name/report", async (req, res) => {
-    const said = reportFrom(req.body);
-    if (!said) return void res.status(400).json({ error: "Pick what's wrong with it." });
-    const { meta } = await db.prepare(`
-      INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, 'person', t.id, ?3, ?4
-      FROM people t JOIN people o ON o.id = ?2 WHERE t.name = ?1 AND t.id <> ?2
-      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(req.params.name, await userId(req) ?? "", said.reason, said.details).run();
-    if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or they might be gone." });
-    res.json({});
+    const them = await db.prepare("SELECT id FROM people WHERE name = ?").bind(req.params.name).first<{ id: string }>();
+    await report(db, res, "person", them?.id ?? "", await userId(req), req.body);
   });
 
   // ends following both ways and any invites between you

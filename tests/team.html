@@ -81,6 +81,12 @@
     $("do").innerHTML = t.invited ? `<button class="btn btn-main" id="join"><span>Join</span></button><button class="btn btn-second" id="no"><span>Decline</span></button>`
       : rank === 3 ? `<button class="btn btn-second" id="edit"><span>Edit bio</span></button><button class="btn btn-danger" id="delete"><span>${icon("trash")}Delete team</span></button>`
       : rank ? `<button class="btn btn-second" id="leave"><span>Leave</span></button>` : "";
+    if (rank < 3) $("do").insertAdjacentHTML("beforeend", `<button class="btn btn-second" id="report" ${t.reported ? "disabled" : ""}><span>${t.reported ? "Reported" : "Report"}</span></button>`);
+    if ($("report")) $("report").onclick = async () => {
+      if (!me.name) return location.href = "account.html";
+      const { askReport } = await import("/src/client/comments/parts.tsx");
+      askReport("team", t.name, (reason, details) => go("/report", { reason, details }));
+    };
     if ($("join")) $("join").onclick = () => go("/join", {});
     if ($("no")) $("no").onclick = () => go(`/invites/${encodeURIComponent(me.name)}`, {}, "DELETE");
     if ($("leave")) $("leave").onclick = async () => await sure(`Leave ${t.name}? Your programs come off the team too.`, "Leave") && go(`/members/${encodeURIComponent(me.name)}`, {}, "DELETE");

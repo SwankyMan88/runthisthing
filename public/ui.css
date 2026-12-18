@@ -542,6 +542,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .ask fieldset label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .ask input { accent-color: var(--main); }
 .ask form { flex-wrap: wrap; }
+.ask .account-check:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+#sure label { margin-bottom: 12px; }
 .ask form > :not(.btn) { flex: 1 0 100%; box-sizing: border-box; }
 .ask-name { margin-bottom: 8px; }
 .ask textarea { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }

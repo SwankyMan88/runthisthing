@@ -1,15 +1,12 @@
 // Comments on programs and posts: reading, writing, voting, pinning, reporting
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
+import { report } from "../things.ts";
 import { img } from "./programs.ts";
 
 export const flag = (x: unknown) => x === true || x === false;
 export const textFrom = (text: unknown) => typeof text === "string" && text.trim().length <= 2000 ? text.trim() : "";
 export const badText = (what: string) => `${what} are 1 to 2000 letters.`;
-export function reportFrom(body: any): { reason: string; details: string } | undefined {
-  const { reason, details = "" } = body ?? {};
-  if (typeof reason === "string" && reason && reason.length <= 100 && typeof details === "string" && details.length <= 500) return { reason, details };
-}
 
 // what's different between the two. Posts don't have developers
 const kinds = {
@@ -101,16 +98,8 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({});
   });
 
-  // TODO: somewhere for moderators to read these
   router.post("/:on/comments/:id/report", async (req, res) => {
-    const said = reportFrom(req.body);
-    if (!said) return void res.status(400).json({ error: "Pick what's wrong with it." });
-    const { meta } = await db.prepare(`
-      INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, 'comment', CAST(c.id AS TEXT), ?4, ?5
-      FROM comments c JOIN people o ON o.id = ?3 WHERE c.id = ?1 AND c.${on} = ?2 AND c.deleted = 0 AND c.author <> ?3
-      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(req.params.id, req.params.on, await userId(req) ?? "", said.reason, said.details).run();
-    if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or it might be gone already." });
-    res.json({});
+    await report(db, res, "comment", req.params.id, await userId(req), req.body);
   });
 
   return router;

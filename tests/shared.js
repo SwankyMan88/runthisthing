@@ -59,12 +59,12 @@ const header = user => `<header class="header">
       <div id="notes-list" aria-live="polite"></div>
     </details>
     <details class="more" id="you">
-      <summary class="btn btn-icon" aria-label="You">${user.img ? `<img class="avatar" src="${user.img}" alt="">` : `<span class="avatar">${user.name[0].toUpperCase()}</span>`}</summary>
+      <summary class="btn btn-icon" aria-label="You${user.reports ? `, ${user.reports} open reports` : ""}">${user.img ? `<img class="avatar" src="${user.img}" alt="">` : `<span class="avatar">${user.name[0].toUpperCase()}</span>`}${user.reports ? `<span class="badge">${Math.min(user.reports, 99)}</span>` : ""}</summary>
       <div>
         <a class="btn" href="${user.real ? "me" : "profile"}.html"><span>${icon("user")}<span class="cut">${esc(user.name)}</span></span></a>
         <a class="btn" href="teams.html"><span>${icon("users-group")}Teams</span></a>
         <a class="btn" href="settings.html"><span>${icon("settings")}Settings</span></a>
-        ${user.moderator ? `<a class="btn" href="reports.html"><span>${icon("shield")}Reports</span></a>` : ""}
+        ${user.moderator ? `<a class="btn" href="reports.html"><span>${icon("shield")}Reports${user.reports ? ` (${user.reports})` : ""}</span></a>` : ""}
         <button class="btn" id="sign-out"><span>${icon("logout")}Sign out</span></button>
       </div>
     </details>` :
@@ -233,10 +233,10 @@ const note = n => {
     team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `team.html?${encodeURIComponent(n.team ?? "")}`],
     comment: [`${who} commented on ${n.program ? on : "your post"}`],
     reply: [`${who} replied on ${on}`],
-    removed: [`Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "profile picture, banner and bio" }[n.removedKind]}${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "legal.html#guidelines"],
+    removed: [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your name" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "profile picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "legal.html#guidelines"],
   }[n.kind];
   const link = to ?? (n.program ? `program.html?${n.program}&discussion#comment-${n.comment}` : `news.html#comment-${n.comment}`);
-  return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
+  return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text && n.removedKind !== "suspended" ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
 };
 
 const menus = ["you", "notes"];

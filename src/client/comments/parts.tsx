@@ -1,5 +1,7 @@
 // Pieces that comments and posts share
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { urgent } from "../../reasons.ts";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { format } from "./format.ts";
@@ -14,7 +16,7 @@ export const Votes = ({ on, off, onVote }: { on: Scored; off: boolean; onVote: (
   </Fragment>
 ));
 
-const usual = ["Mean or bullying", "Spam", "Shares personal information", "Not appropriate", "Something else"];
+const usual = ["Mean or bullying", "Spam", "Shares personal information", "Not appropriate", ...urgent, "Something else"];
 export const showModal = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };
 
 type AskProps = { what: "delete" | "report"; thing: string; by: string; reasons?: string[]; onClose: () => void; onDelete?: () => void; onReport: (reason: string, details: string) => void };
@@ -28,13 +30,12 @@ export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onRep
         <button className="btn btn-danger" onClick={onDelete}><span>Delete</span></button>
       </form>
     </> : (
-      // TODO: only comments send these so far
       <form method="dialog" onSubmit={e => {
         const said = new FormData(e.currentTarget);
         if ((e.nativeEvent as SubmitEvent).submitter?.dataset.send) onReport(String(said.get("reason")), String(said.get("details")));
       }}>
         <fieldset>
-          <legend id="ask">What's wrong with {thing === "profile" ? `${by}'s profile` : `this ${thing} by ${by}`}?</legend>
+          <legend id="ask">What's wrong with {thing === "profile" ? `${by}'s profile` : thing === "team" ? by : `this ${thing} by ${by}`}?</legend>
           {reasons.map(r => <label key={r}><input type="radio" name="reason" value={r} required />{r}</label>)}
         </fieldset>
         <label>Anything else we should know? <textarea name="details" rows={2} maxLength={500} /></label>
@@ -45,6 +46,12 @@ export const Ask = ({ what, thing, by, reasons = usual, onClose, onDelete, onRep
     )}
   </dialog>
 );
+
+/** The report box, for pages that aren't React */
+export function askReport(thing: string, by: string, onReport: AskProps["onReport"]) {
+  const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
+  root.render(<Ask what="report" thing={thing} by={by} onReport={onReport} onClose={() => { root.unmount(); box.remove(); }} />);
+}
 
 // spoilers are plain html, so this catches clicks on any of them
 function spoiler(e: MouseEvent | KeyboardEvent) {

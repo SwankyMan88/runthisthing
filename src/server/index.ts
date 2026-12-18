@@ -5,11 +5,12 @@ import { env, waitUntil } from "cloudflare:workers";
 import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
+import { alertModerators, cleanUp } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
 import { people } from "./routes/people.ts";
 import { posts } from "./routes/posts.ts";
 import { programs } from "./routes/programs.ts";
-import { reports } from "./routes/reports.ts";
+import { reports, suspended } from "./routes/reports.ts";
 import { notifications } from "./routes/notifications.ts";
 import { teams } from "./routes/teams.ts";
 
@@ -26,7 +27,12 @@ const send = async (to: string, email: Email) => {
 
 let made: ReturnType<typeof makeAuth> | undefined;
 const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, send, later: waitUntil });
-const userId = async (req: Request) => (await auth().api.getSession({ headers: fromNodeHeaders(req.headers) }))?.user.id;
+const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
+const userId = (req: Request) => {
+  const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);
+  asked.set(req, id);
+  return id;
+};
 
 const app = express();
 app.disable("x-powered-by");
@@ -43,6 +49,7 @@ app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.headers.origin === env.SITE) return next();
   res.status(403).json({ error: "That has to come from the site." }); // stops other sites from using your account
 });
+app.use("/api", suspended(env.DB, userId));
 app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests than the rest
 app.use(express.json());
 app.use("/api/programs", comments(env.DB, userId, "program"));
@@ -73,4 +80,5 @@ export default {
     }
     return (node as { fetch: Function }).fetch(req, ...rest);
   },
+  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? cleanUp(env.DB) : alertModerators(env.DB, env.SITE!, send),
 };

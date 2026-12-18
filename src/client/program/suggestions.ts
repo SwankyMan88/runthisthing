@@ -40,13 +40,27 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   if (s.forkId) by.append(", from ", link("their fork", to.program(s.forkId)));
   by.append(`. ${s.closed ? state(s) : "Sent"} ${ago(new Date(s.closed ?? s.updated))}.`);
   const top = [make("h2", "suggestion-note", s.note), by];
-  if (s.closed) return box.replaceChildren(...top);
+  const problem = make("p");
+  problem.role = "alert";
+  const report = button(s.reported ? "Reported" : "Report", "btn-second", async () => {
+    if (!document.getElementById("you")) return location.assign("account.html");
+    const { askReport } = await import("../comments/parts.tsx");
+    askReport("suggestion", s.by, async (reason, details) => {
+      const { error } = await api(at + "/report", { reason, details });
+      problem.textContent = error;
+      if (!error) { report.disabled = true; report.firstElementChild!.textContent = "Reported"; }
+    });
+  });
+  report.disabled = s.reported;
+  const buttons = make("div", "program-do");
+  if (s.closed) {
+    if (!s.isMine) buttons.append(report);
+    return box.replaceChildren(...top, buttons, problem);
+  }
 
   const map = (files: object): Files => new Map(Object.entries(files));
   const base = map(s.base), now = map(program.files), theirs = map(s.files);
-  const problem = make("p");
-  problem.role = "alert";
-  const buttons = make("div", "program-do"), clash = make("div"), diffs = make("div");
+  const clash = make("div"), diffs = make("div");
 
   const answer = async (b: HTMLElement, call: () => ReturnType<typeof api>) => {
     const done = await send(b, call);
@@ -66,6 +80,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   const close = button(program.canSave ? "Decline" : "Take it back", "btn-second", () => answer(close, () => api(at + "/close", {})));
   if (program.canSave) buttons.append(accept);
   if (program.canSave || s.isMine) buttons.append(close);
+  if (!s.isMine) buttons.append(report);
 
   if (clashes.length && program.canSave) {
     accept.disabled = true;

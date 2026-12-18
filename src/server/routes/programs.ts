@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type Request } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
-import { reportFrom } from "./comments.ts";
+import { report } from "../things.ts";
 
 const biggest = 1_000_000;
 
@@ -126,16 +126,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     res.json({});
   });
 
-  // TODO: somewhere for moderators to read these
   router.post("/:id/report", async (req, res) => {
-    const said = reportFrom(req.body);
-    if (!said) return void res.status(400).json({ error: "Pick what's wrong with it." });
-    const { meta } = await db.prepare(`
-      INSERT INTO reports (person, kind, target, reason, details) SELECT o.id, 'program', p.id, ?3, ?4
-      FROM programs p JOIN people o ON o.id = ?2 WHERE p.id = ?1 AND NOT EXISTS (SELECT 1 FROM developers WHERE program = p.id AND person = ?2)
-      ON CONFLICT DO UPDATE SET reason = excluded.reason, details = excluded.details`).bind(req.params.id, await userId(req) ?? "", said.reason, said.details).run();
-    if (!meta.changes) return void res.status(403).json({ error: "You can't report that. Sign in, or it might be gone already." });
-    res.json({});
+    await report(db, res, "program", req.params.id, await userId(req), req.body);
   });
 
   router.get("/:id/forks", async (req, res) => {
@@ -216,9 +208,14 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       FROM suggestions s JOIN people o ON o.id = s.person LEFT JOIN fork_bases b ON b.program = s.fork
       WHERE s.program = ? AND s.id = ?`).bind(id, n).first<{ person?: string; files: string; base: string; closed: number | null }>();
     if (!found) return void res.status(404).json({ error: "There's no suggestion here. It might have been taken back." });
-    const isMine = found.person === await userId(req);
+    const me = await userId(req), isMine = found.person === me;
+    const reported = !!await db.prepare("SELECT 1 FROM reports WHERE kind = 'suggestion' AND target = ? AND person = ?").bind(n, me ?? "").first();
     delete found.person;
-    res.json({ ...found, isMine, files: found.closed ? {} : JSON.parse(found.files), base: found.closed ? {} : JSON.parse(found.base) });
+    res.json({ ...found, isMine, reported, files: found.closed ? {} : JSON.parse(found.files), base: found.closed ? {} : JSON.parse(found.base) });
+  });
+
+  router.post("/:id/suggestions/:n/report", async (req, res) => {
+    await report(db, res, "suggestion", req.params.n, await userId(req), req.body);
   });
 
   router.post("/:id/suggestions/:n/close", async (req, res) => {
