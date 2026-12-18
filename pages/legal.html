@@ -1,11 +1,10 @@
 <!doctype html>
 <!-- Terms, privacy, guidelines, copyright and the parents page. Parts adapted from GitHub's Site Policy (CC0) and Basecamp's policies (CC BY 4.0) -->
-<!-- TODO before launch: the LLC's name, the registered DMCA agent, and a lawyer's read -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Terms and policies</title>
+  <title>Terms and policies - RunThisThing</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/ui.css">
 </head>
@@ -144,7 +143,6 @@
 
       <h2>Copyright</h2>
       <p>If something here uses your work without permission, send a notice to our copyright agent at <a href="mailto:help@runthisthing.com">help@runthisthing.com</a>. Include:</p>
-      <!-- TODO: the registered DMCA agent's name and address -->
       <ul>
         <li>your name, address, phone and email</li>
         <li>what work of yours it copies, and links to where it is on RunThisThing</li>
@@ -178,11 +176,6 @@
   </main>
   </div>
 
-  <script type="module" src="/tests/shared.js"></script>
-  <script type="module">
-    import { api } from "/src/client/account/account.ts";
-    const { data: me } = await api("/me");
-    show(me);
-  </script>
+  <script type="module" src="../src/client/legal.ts"></script>
 </body>
 </html>
