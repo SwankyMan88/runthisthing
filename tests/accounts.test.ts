@@ -11,12 +11,12 @@ import { makeAuth } from "../src/server/auth.ts";
 const folder = new URL("../migrations/", import.meta.url);
 const site = "http://localhost:5173";
 
-function start() {
+function start(signUps = "open") {
   const database = new DatabaseSync(":memory:");
   for (const file of readdirSync(folder).sort()) database.exec(readFileSync(new URL(file, folder), "utf8"));
   const mail: { to: string; subject: string; link: string }[] = [];
   const auth = makeAuth({
-    database, site, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
+    database, site, signUps, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
     send: async (to, email) => { mail.push({ to, subject: email.subject, link: /http\S+/.exec(asText(email))![0] }); },
   });
   const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : site + "/api/auth" + path, {
@@ -62,6 +62,19 @@ test("sign up, confirm, sign in", async () => {
   assert.equal(again.status, 200);
   assert.deepEqual(Object.keys(await again.json()), Object.keys(await first.json()));
   assert.equal(mail.at(-1)!.subject, "You already have an account");
+});
+
+test("closed sign-ups only let in invited emails", async () => {
+  const up = async (signUps: string, email?: unknown) => (await start(signUps).call("/sign-up/email", { ...someone, email })).status;
+  for (const list of ["", "other@example.com", "bigkid@example.com", "Open"]) assert.equal(await up(list, someone.email), 403, list);
+  for (const bad of ["", undefined, ["kid@example.com"], "kid@example.com,"]) assert.notEqual(await up("kid@example.com,", bad), 200, String(bad));
+  assert.deepEqual([await up("a@b.c, Kid@example.com\n", "KID@example.com"), await up("open", someone.email)], [200, 200]);
+
+  // people who already have accounts can still get in
+  const { mail, call } = start("kid@example.com");
+  await call("/sign-up/email", someone);
+  await call(mail[0]!.link);
+  assert.equal((await call("/sign-in/email", someone)).status, 200);
 });
 
 test("a new password signs out everywhere else", async () => {

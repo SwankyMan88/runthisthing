@@ -43,7 +43,13 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
     (form.querySelector<HTMLElement>("input, select") ?? box.querySelector("h1"))!.focus();
   };
 
-  const signUp = () => document.cookie.includes("no-account=1") ? tooYoung() : show({
+  const signUp = async () => (await api("/sign-ups")).data.open === false ? show({
+    title: "Sign-ups aren't open yet",
+    inside: "",
+    links: [["I was invited", askAge], ["I already have an account", signIn]],
+  }) : askAge();
+
+  const askAge = () => document.cookie.includes("no-account=1") ? tooYoung() : show({
     title: "Sign up",
     inside: `<p>When were you born?</p><div class="account-row">
       <label>Month <select name="month" required><option value="">Month</option>${months.map((m, i) => `<option value="${`${i + 1}`.padStart(2, "0")}">${m}</option>`).join("")}</select></label>
@@ -158,7 +164,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   if (token) history.replaceState(null, "", here + "?reset"); // it's as good as a password, so don't leave it in the address
   if (query.has("error")) oldLink();
   else if (token) reset(token);
-  else if (query.has("up")) signUp();
+  else if (query.has("up")) void signUp();
   else if (query.has("reset")) forgot();
   else void next();
 }

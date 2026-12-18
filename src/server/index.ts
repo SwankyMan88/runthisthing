@@ -26,8 +26,11 @@ const send = async (to: string, email: Email) => {
   await env.EMAIL.send({ from: { email: "noreply@runthisthing.com", name: "RunThisThing" }, to, subject, text, html: asHtml(email, env.SITE!) });
 };
 
+// closed unless SIGN_UPS says open, so forgetting to set it can't let everyone in
+const signUps = () => env.SIGN_UPS?.trim() || (local ? "open" : "");
+
 let made: ReturnType<typeof makeAuth> | undefined;
-const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, send, later: waitUntil });
+const auth = () => made ??= makeAuth({ database: env.DB as never, site: env.SITE, secret: env.SECRET, signUps: signUps(), send, later: waitUntil });
 const asked = new WeakMap<Request, Promise<string | undefined>>(); // once per request
 const userId = (req: Request) => {
   const id = asked.get(req) ?? auth().api.getSession({ headers: fromNodeHeaders(req.headers) }).then(s => s?.user.id);
@@ -44,6 +47,7 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api", (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
+app.get("/api/sign-ups", (_req, res) => { res.json({ open: signUps() === "open" }); });
 app.all("/api/auth/*splat", (req, res) => toNodeHandler(auth())(req, res)); // has to be before express.json
 
 app.use("/api", (req, res, next) => {

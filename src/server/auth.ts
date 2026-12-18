@@ -9,12 +9,14 @@ type Setup = {
   database: BetterAuthOptions["database"];
   site?: string;
   secret?: string;
+  signUps: string; // "open", or the only emails that can sign up
   send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
 };
 
-export const makeAuth = ({ database, site, secret, send, later }: Setup) => {
+export const makeAuth = ({ database, site, secret, signUps, send, later }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
+  const invited = signUps.toLowerCase().split(/[\s,]+/);
   const mail = async (to: string, email: Email) => later(send(to, email));
 
   return betterAuth({
@@ -70,6 +72,7 @@ export const makeAuth = ({ database, site, secret, send, later }: Setup) => {
     },
     hooks: {
       before: createAuthMiddleware(async ctx => {
+        if (ctx.path === "/sign-up/email" && signUps !== "open" && !(ctx.body?.email && invited.includes(String(ctx.body.email).toLowerCase()))) throw new APIError("FORBIDDEN", { message: "Sign-ups aren't open yet." });
         if (ctx.path === "/sign-up/email" && !oldEnough(ctx.body?.born)) throw new APIError("FORBIDDEN", { message: "You can't make an account right now." });
         if (ctx.path === "/sign-up/email" && ctx.body?.terms !== terms) throw new APIError("BAD_REQUEST", { message: "Agree to the Terms to make an account." });
       }),
