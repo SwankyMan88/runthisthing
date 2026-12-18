@@ -3,7 +3,7 @@
   "compatibility_date": "2026-12-16",
   "main": "src/server/index.ts",
   "assets": { "directory": "./public" },
-  "d1_databases": [{ "binding": "DB", "database_name": "runthisthing" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "runthisthing", "database_id": "26b3661b-2d56-4050-8e89-4a6a0b5b90e0" }],
   "vars": { "SITE": "https://runthisthing.com" },
   "routes": [{ "pattern": "runthisthing.com", "custom_domain": true }],
   "previews": {}
