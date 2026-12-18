@@ -225,7 +225,7 @@ const show = (who, page) => {
 };
 
 const note = n => {
-  const who = `<b>${esc(n.name)}</b>`, on = n.program ? `<b>${esc(n.programName)}</b>` : "a post";
+  const who = `<b>${esc(n.name ?? "")}</b>`, on = n.program ? `<b>${esc(n.programName)}</b>` : "a post";
   const [did, to] = {
     follow: [`${who} followed you`, `me.html?${encodeURIComponent(n.name)}`],
     fork: [`${who} forked ${on}`, `program.html?${n.program}`],
@@ -233,6 +233,7 @@ const note = n => {
     team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `team.html?${encodeURIComponent(n.team ?? "")}`],
     comment: [`${who} commented on ${n.program ? on : "your post"}`],
     reply: [`${who} replied on ${on}`],
+    removed: [`Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "profile picture, banner and bio" }[n.removedKind]}${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "legal.html#guidelines"],
   }[n.kind];
   const link = to ?? (n.program ? `program.html?${n.program}&discussion#comment-${n.comment}` : `news.html#comment-${n.comment}`);
   return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;

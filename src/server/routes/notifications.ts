@@ -1,4 +1,5 @@
 // Notifications aren't saved anywhere, they're worked out from follows, forks, invites and comments.
+// Only moderator removals are saved, in removals, since the thing itself is gone
 // ponytail: runs the whole query each time, save them in a table once it gets slow
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
@@ -23,8 +24,9 @@ export const notes = `
     AND who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
     AND coalesce(post, 0) NOT IN (SELECT post FROM muted_posts WHERE person = ?1)`;
 
-export const unread = async (db: D1Database, me: string) =>
-  (await db.prepare(`SELECT count(*) AS n FROM (${notes}) WHERE at > (SELECT seen FROM people WHERE id = ?1)`).bind(me).first<{ n: number }>())?.n ?? 0;
+export const unread = async (db: D1Database, me: string) => (await db.prepare(`SELECT
+    (SELECT count(*) FROM (${notes}) WHERE at > s.seen) + (SELECT count(*) FROM removals WHERE person = ?1 AND created > s.seen) AS n
+  FROM people s WHERE s.id = ?1`).bind(me).first<{ n: number }>())?.n ?? 0;
 
 export function notifications(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
@@ -32,13 +34,15 @@ export function notifications(db: D1Database, userId: (req: Request) => Promise<
   router.get("/notifications", async (req, res) => {
     const me = await userId(req);
     if (!me) return void res.status(401).json({ error: "Sign in to see notifications." });
-    const { results } = await db.prepare(`
+    const [{ results }, { results: removed }] = await Promise.all([db.prepare(`
       SELECT n.kind, n.at, n.program, n.post, n.comment, o.name, p.name AS programName, t.name AS team,
         substr(c.text, 1, 140) AS text, n.at > (SELECT seen FROM people WHERE id = ?1) AS new
       FROM (${notes}) n JOIN people o ON o.id = n.who
         LEFT JOIN programs p ON p.id = n.program LEFT JOIN comments c ON c.id = n.comment AND n.kind <> 'team' LEFT JOIN teams t ON t.id = n.comment AND n.kind = 'team'
-      ORDER BY n.at DESC LIMIT 50`).bind(me).all();
-    res.json(results);
+      ORDER BY n.at DESC LIMIT 50`).bind(me).all<{ at: number }>(),
+      db.prepare(`SELECT 'removed' AS kind, created AS at, kind AS removedKind, what AS text, reason, created > (SELECT seen FROM people WHERE id = ?1) AS new
+        FROM removals WHERE person = ?1 ORDER BY created DESC LIMIT 50`).bind(me).all<{ at: number }>()]);
+    res.json([...results, ...removed].sort((a, b) => b.at - a.at).slice(0, 50));
   });
 
   router.post("/notifications/seen", async (req, res) => {

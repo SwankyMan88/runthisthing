@@ -47,7 +47,17 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         ? [db.prepare(`DELETE FROM "user" WHERE id = ? AND id NOT IN (SELECT person FROM moderators)`).bind(target)] // under 13, everything goes
         : [db.prepare("UPDATE people SET bio = '', picture = NULL, banner = NULL WHERE id = ?").bind(target)],
     }[kind]!;
-    const [closed] = await db.batch([
+    // tell whoever made it, with the reason most people gave. Runs first so it can still read the text
+    const told = db.prepare(`INSERT INTO removals (person, kind, what, reason, created)
+      SELECT x.person, ?1, x.what, (SELECT reason FROM reports WHERE kind = ?1 AND target = ?2 AND closed IS NULL GROUP BY reason ORDER BY count(*) DESC LIMIT 1), ?3
+      FROM (
+        SELECT author AS person, substr(text, 1, 140) AS what FROM comments WHERE ?1 = 'comment' AND id = CAST(?2 AS INTEGER) AND deleted = 0
+        UNION ALL SELECT author, substr(text, 1, 140) FROM posts WHERE ?1 = 'post' AND id = CAST(?2 AS INTEGER)
+        UNION ALL SELECT owner, name FROM programs WHERE ?1 = 'program' AND id = ?2
+        UNION ALL SELECT id, NULL FROM people WHERE ?1 = 'person' AND id = ?2
+      ) x WHERE EXISTS (SELECT 1 FROM reports WHERE kind = ?1 AND target = ?2 AND closed IS NULL)`).bind(kind, target, Date.now());
+    const [, closed] = await db.batch([
+      removed && req.body.remove !== "account" ? told : db.prepare("SELECT 1"),
       db.prepare("UPDATE reports SET closed = ?, closed_by = ?, outcome = ? WHERE kind = ? AND target = ? AND closed IS NULL").bind(Date.now(), me, removed ? "removed" : "kept", kind, target),
       ...removed ? remove : [],
     ]);

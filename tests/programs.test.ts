@@ -519,6 +519,13 @@ test("moderators", async () => {
   assert.deepEqual(db.prepare("SELECT kind, outcome, closed_by FROM reports ORDER BY id").all().map((r: any) => Object.values(r).join(" ")),
     ["comment removed c", "comment removed c", "post kept c", "person removed c", "program removed c"]);
 
+  // orbitkid gets told what went and why, but not about the post that was kept
+  const told = (await call("GET", "/notifications", "a")).data.filter((n: any) => n.kind === "removed");
+  assert.deepEqual(told.map((n: any) => [n.removedKind, n.text, n.new]).sort(), [["comment", "rude reply", 1], ["person", null, 1], ["program", "x", 1]]);
+  assert.equal(told.find((n: any) => n.removedKind === "program").reason, "Spam");
+  assert.equal((await call("GET", "/me", "a")).data.unread, 3);
+  assert.equal((await call("GET", "/notifications", "b")).data.filter((n: any) => n.kind === "removed").length, 0);
+
   // under 13: the whole account goes, but never a moderator's
   db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('b', '', 'b@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0)`);
   await report("a", "/people/mossy/report", "Under 13");
