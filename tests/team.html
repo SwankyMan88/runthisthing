@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Team test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -44,7 +44,7 @@
     </form>
   </dialog>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
 
@@ -83,19 +83,19 @@
       : rank ? `<button class="btn btn-second" id="leave"><span>Leave</span></button>` : "";
     if (rank < 3) $("do").insertAdjacentHTML("beforeend", `<button class="btn btn-second" id="report" ${t.reported ? "disabled" : ""}><span>${t.reported ? "Reported" : "Report"}</span></button>`);
     if ($("report")) $("report").onclick = async () => {
-      if (!me.name) return location.href = "account.html";
+      if (!me.name) return location.href = "/account";
       const { askReport } = await import("/src/client/comments/parts.tsx");
       askReport("team", t.name, (reason, details) => go("/report", { reason, details }));
     };
     if ($("join")) $("join").onclick = () => go("/join", {});
     if ($("no")) $("no").onclick = () => go(`/invites/${encodeURIComponent(me.name)}`, {}, "DELETE");
     if ($("leave")) $("leave").onclick = async () => await sure(`Leave ${t.name}? Your programs come off the team too.`, "Leave") && go(`/members/${encodeURIComponent(me.name)}`, {}, "DELETE");
-    if ($("delete")) $("delete").onclick = async () => await sure(`Delete ${t.name}? You can't undo this.`, "Delete") && await go("", {}, "DELETE") && (location.href = "teams.html");
+    if ($("delete")) $("delete").onclick = async () => await sure(`Delete ${t.name}? You can't undo this.`, "Delete") && await go("", {}, "DELETE") && (location.href = "/teams");
     if ($("edit")) $("edit").onclick = () => { const bio = prompt("Bio", t.bio); if (bio !== null) go("", { bio }, "PATCH"); }; // TODO: a real edit box
 
     const below = { leader: 3, captain: 2, member: 1 };
     $("members").innerHTML = t.members.map(m => `<li>${m.img ? `<img class="avatar" src="${m.img}" alt="">` : `<span class="avatar" aria-hidden="true">${esc(m.name[0].toUpperCase())}</span>`}
-      <div><a href="me.html?${encodeURIComponent(m.name)}">${esc(m.name)}</a> ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
+      <div><a href="/me?${encodeURIComponent(m.name)}">${esc(m.name)}</a> ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
       ${rank === 3 && m.role !== "leader" ? `<button class="btn btn-second" data-role="${m.role === "captain" ? "member" : "captain"}" data-who="${esc(m.name)}"><span>${m.role === "captain" ? "Make member" : "Make captain"}</span></button>` : ""}
       ${rank >= 2 && rank > below[m.role] ? `<button class="btn btn-second" data-remove="${esc(m.name)}"><span>Remove</span></button>` : ""}</li>`).join("");
     $("members").onclick = async e => {
@@ -107,7 +107,7 @@
     $("invite").hidden = rank < 2;
     $("invite").onsubmit = e => { e.preventDefault(); go("/invites", { name: $("invite").name.value.trim() }); };
     $("invites").innerHTML = t.invites.map(n => `<li><span class="avatar" aria-hidden="true">${esc(n[0].toUpperCase())}</span>
-      <div><a href="me.html?${encodeURIComponent(n)}">${esc(n)}</a> <span class="quiet">Invited</span></div>
+      <div><a href="/me?${encodeURIComponent(n)}">${esc(n)}</a> <span class="quiet">Invited</span></div>
       <button class="btn btn-second" data-cancel="${esc(n)}"><span>Cancel</span></button></li>`).join("");
     $("invites").onclick = e => { const n = e.target.closest(".btn")?.dataset.cancel; if (n) go(`/invites/${encodeURIComponent(n)}`, {}, "DELETE"); };
 

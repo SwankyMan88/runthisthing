@@ -67,7 +67,7 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   const signUpEmail = () => show({
     title: "Sign up",
     inside: email + newPassword + `<label class="account-check"><input type="checkbox" name="terms" required>
-      <span>I agree to the <a href="legal.html#terms" target="_blank">Terms</a> and <a href="legal.html#privacy" target="_blank">Privacy Policy</a></span></label>`,
+      <span>I agree to the <a href="/legal#terms" target="_blank">Terms</a> and <a href="/legal#privacy" target="_blank">Privacy Policy</a></span></label>`,
     button: "Sign up",
     links: [["I already have an account", signIn]],
     async send(get) {

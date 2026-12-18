@@ -38,7 +38,7 @@ export async function loadPosts(): Promise<{ posts: Post[]; error: string }> {
   return { error, posts: error ? [] : data.map((p: any) => ({
     id: String(p.id), by: p.by, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
-    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, img: p.programImg, url: "program.html?" + p.program } : undefined,
+    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, img: p.programImg, url: "/program?" + p.program } : undefined,
   })) };
 }
 
@@ -110,7 +110,7 @@ export function News({ user, img, bonds: old, programs, start, saves, follow }: 
             </select>
           )}
         />
-      ) : <p><a href="account.html">Sign in</a> or <a href="account.html?up">sign up</a> to post.</p>}
+      ) : <p><a href="/account">Sign in</a> or <a href="/account?up">sign up</a> to post.</p>}
       {!all.length && <p className="quiet">No posts yet.</p>}
 
       {all.slice(0, max).map(p => p.did

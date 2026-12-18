@@ -1,4 +1,4 @@
-// The server. Cloudflare sends files from public/ by itself, everything else comes here
+// The server. Cloudflare sends files from dist/ by itself, everything else comes here
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { httpServerHandler } from "cloudflare:node";
 import { env, waitUntil } from "cloudflare:workers";

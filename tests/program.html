@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Real program test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -18,7 +18,7 @@
   </main>
   </div>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
 
@@ -27,9 +27,9 @@
     const [id, tab = "run", n] = location.search.slice(1).split("&");
     const { data: me } = await api("/me");
     show(me);
-    const address = (id, tab) => `program.html?${id}${tab === "Run" ? "" : "&" + tab.toLowerCase()}`;
+    const address = (id, tab) => `/program?${id}${tab === "Run" ? "" : "&" + tab.toLowerCase()}`;
     const code = async (name, files, saved) => (await import("/src/client/editor/main.tsx")).openCodeScreen($("screen"), name, files, {
-      signedIn: !!me.name, signUp: "account.html", open: id => location.href = address(id, "Code"), ...saved,
+      signedIn: !!me.name, signUp: "/account", open: id => location.href = address(id, "Code"), ...saved,
     });
 
     if (id === "new") {
@@ -44,14 +44,14 @@
         const tabs = ["Run", "Code", ...(listDocs(Object.keys(p.files)).length ? ["Docs"] : []), "Discussion", "Forks", ...(p.everSuggested ? ["Suggestions"] : []), "Developers"];
         const tell = error => !!error && (alert(error), true); // TODO: a nicer message
         const onLike = async on => {
-          if (!me.name) return void (location.href = "account.html");
+          if (!me.name) return void (location.href = "/account");
           return !tell((await api(`/programs/${id}/like`, {}, on ? "PUT" : "DELETE")).error);
         };
         programTop(tabs.find(t => t.toLowerCase() === tab), p.name, { by: p.by, tabs, to: t => address(id, t), counts: { Discussion: p.comments, Forks: p.forks, Suggestions: p.suggestions, Developers: p.developers }, likes: p.likes, liked: p.liked, canSave: p.canSave, onLike, isOwner: p.isOwner, canSuggest: p.canSave && p.fromId });
         const forkIt = async () => {
           const changed = !p.canSave && document.querySelector(".save:enabled");
           if (changed) return changed.click(); // takes your changes along
-          if (!me.name) return location.href = "account.html";
+          if (!me.name) return location.href = "/account";
           const { data, error } = await fork(id);
           if (!tell(error)) location.href = address(data.id, "Code");
         };
@@ -63,7 +63,7 @@
         });
         if (p.reported) reported();
         for (const b of document.querySelectorAll(".report")) b.onclick = async () => {
-          if (!me.name) return location.href = "account.html";
+          if (!me.name) return location.href = "/account";
           const { askReport } = await import("/src/client/comments/parts.tsx");
           askReport("program", p.by, async (reason, details) => { if (!tell((await api(`/programs/${id}/report`, { reason, details })).error)) reported(); });
         };
@@ -79,11 +79,11 @@
           };
           $("delete").onclick = async () => {
             const done = await remove(id, p.name);
-            if (done && !tell(done.error)) location.href = "me.html";
+            if (done && !tell(done.error)) location.href = "/me";
           };
         }
 
-        const to = { suggestion: n => address(id, "Suggestions") + "&" + n, person: name => "me.html?" + name, program: id => address(id, "Run"), done: () => location.reload() };
+        const to = { suggestion: n => address(id, "Suggestions") + "&" + n, person: name => "/me?" + name, program: id => address(id, "Run"), done: () => location.reload() };
         if (tab === "code") await code(p.name, p.files, { id, updated: p.updated, canSave: p.canSave, thumb: p.img });
         else if (tab === "docs") {
           $("screen").className = "under-tabs";
@@ -101,7 +101,7 @@
           const { data: forks } = await api(`/programs/${id}/forks`);
           $("screen").className = "under-tabs";
           $("screen").innerHTML = `
-            ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by <a href="me.html?${p.fromBy}">${p.fromBy}</a></p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
+            ${p.fromId ? `<p>Forked from <a href="${address(p.fromId, "Run")}">${esc(p.fromName)}</a> by <a href="/me?${p.fromBy}">${p.fromBy}</a></p>` : p.isFork ? `<p class="quiet">Forked from a program that was deleted</p>` : ""}
             ${forks.length ? `<div class="tabs" id="sort"></div><div id="forks"></div>` : `<p class="quiet">No forks yet.</p><button class="btn btn-main" id="first-fork"><span>${icon("git-fork")}Fork</span></button>`}`;
           if (forks.length) cardGrid($("sort"), $("forks"), ["Top", "Recent"], sortHere(forks.map(toCard), { Top: (a, b) => b[2] - a[2], Recent: () => 0 }, 12));
           else $("first-fork").onclick = forkIt;

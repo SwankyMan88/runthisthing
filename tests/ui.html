@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UI test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
   <style>
     main { max-width: 900px; margin: auto; padding: 24px 16px; }
     h1 { font-size: 24px; }
@@ -64,8 +64,8 @@
   </main>
   </div>
 
-  <script src="shared.js"></script>
-  <script>
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
     const kinds = { Main: ["btn-main", "player-play", "Run"], Secondary: ["btn-second", "git-fork", "Fork"], Ghost: ["", "git-fork", "Fork"], Danger: ["btn-danger", "trash", "Delete"] };
     const states = ["normal", "hovered", "pressed", "selected", "disabled", "loading"];
 

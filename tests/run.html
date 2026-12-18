@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Run screen test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -83,7 +83,7 @@
     <p>That canvas is just part of the page.</p>
     <script>document.getElementById("c").getContext("2d").fillRect(20, 20, 100, 60);</script></template>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { createRunner } from "/src/client/runner.ts";
 

@@ -14,7 +14,7 @@ export async function alertModerators(db: D1Database, site: string, send: (to: s
   const n = results.length;
   const sent = await Promise.allSettled(moderators.map(m => send(m.email, {
     subject: n === 1 ? "Urgent report" : `${n} urgent reports`, before: `Someone reported ${n === 1 ? "something" : "things"} on RunThisThing that can't wait.`,
-    button: "Open Reports", url: `${site}/reports`, after: "You're getting this because you're a moderator.", // TODO: that page
+    button: "Open Reports", url: `${site}/reports`, after: "You're getting this because you're a moderator.",
   })));
   // if every one failed, the next run tries again
   if (sent.some(s => s.status === "fulfilled")) await db.prepare("UPDATE reports SET alerted = ? WHERE id IN (SELECT value FROM json_each(?))").bind(now, JSON.stringify(results.map(r => r.id))).run();

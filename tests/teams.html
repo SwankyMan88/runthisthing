@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teams test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -29,16 +29,16 @@
   </main>
   </div>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
 
     const { data: me } = await api("/me");
-    if (!me.name) location.replace(me.signedIn ? "me.html" : "account.html");
+    if (!me.name) location.replace(me.signedIn ? "/me" : "/account");
     show(me);
     const { data } = await api("/teams");
     const letter = name => `<span class="avatar" aria-hidden="true">${esc(name[0].toUpperCase())}</span>`;
-    const link = name => `<a href="team.html?${encodeURIComponent(name)}">${esc(name)}</a>`;
+    const link = name => `<a href="/team?${encodeURIComponent(name)}">${esc(name)}</a>`;
     const roles = { leader: "Leader", captain: "Captain" };
 
     $("invites-box").hidden = !data.invites.length;
@@ -51,7 +51,7 @@
         ? await api(`/teams/${encodeURIComponent(b.dataset.join)}/join`, {})
         : await api(`/teams/${encodeURIComponent(b.dataset.no)}/invites/${encodeURIComponent(me.name)}`, {}, "DELETE");
       if (error) return alert(error); // TODO: a nicer way to show this
-      if (b.dataset.join) location.href = `team.html?${encodeURIComponent(b.dataset.join)}`;
+      if (b.dataset.join) location.href = `/team?${encodeURIComponent(b.dataset.join)}`;
       else location.reload();
     };
     $("teams").innerHTML = data.teams.length ? data.teams.map(t => `<li>${letter(t.name)}<div>${link(t.name)} ${roles[t.role] ? `<span class="badge">${roles[t.role]}</span>` : ""}
@@ -65,7 +65,7 @@
       const { error } = await api("/teams", { name: get.get("name"), bio: get.get("bio") });
       b.classList.remove("is-loading");
       $("new").querySelector("[role=alert]").textContent = error;
-      if (!error) location.href = `team.html?${encodeURIComponent(get.get("name"))}`;
+      if (!error) location.href = `/team?${encodeURIComponent(get.get("name"))}`;
     };
   </script>
 </body>

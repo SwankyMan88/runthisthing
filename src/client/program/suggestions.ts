@@ -43,7 +43,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   const problem = make("p");
   problem.role = "alert";
   const report = button(s.reported ? "Reported" : "Report", "btn-second", async () => {
-    if (!document.getElementById("you")) return location.assign("account.html");
+    if (!document.getElementById("you")) return location.assign("/account");
     const { askReport } = await import("../comments/parts.tsx");
     askReport("suggestion", s.by, async (reason, details) => {
       const { error } = await api(at + "/report", { reason, details });

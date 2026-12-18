@@ -1,8 +1,24 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { existsSync, readdirSync } from "node:fs";
+import { defineConfig, type Plugin } from "vite";
 
-export default defineConfig({
+// /news opens news.html, same as the live site. Ones that aren't in pages/ yet come from tests/
+const names: Plugin = {
+  name: "names",
+  configureServer: server => void server.middlewares.use((req, _res, next) => {
+    const [, name, query = ""] = /^\/([a-z]+)(\?.*)?$/.exec(req.url ?? "") ?? [];
+    const folder = name && ["pages", "tests"].find(f => existsSync(`${f}/${name}.html`));
+    if (folder) req.url = `/${folder}/${name}.html${query}`;
+    next();
+  }),
+};
+
+export default defineConfig(({ command }) => command === "build" ? {
+  root: "pages",
+  publicDir: "../public",
   plugins: [react()],
-  publicDir: false, // the test pages link to public/ themselves
-  server: { open: "/tests/code.html", proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too,
+  build: { outDir: "../dist", emptyOutDir: true, rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
+} : {
+  plugins: [react(), names],
+  server: { open: "/code", proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too
 });

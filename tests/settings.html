@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Settings test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -50,12 +50,12 @@
     </form>
   </dialog>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
 
     const [{ data: me }, { data: session }] = await Promise.all([api("/me"), api("/auth/get-session")]);
-    if (!session?.user) location.replace("account.html");
+    if (!session?.user) location.replace("/account");
     show(me.name ? me : { ...me, name: session.user.email, programs: [] });
     $("now").textContent = session.user.email;
 
@@ -92,7 +92,7 @@
       if (!await new Promise(done => $("sure").onclose = () => done($("sure").returnValue === "yes"))) return;
       const { error } = await api("/auth/delete-user", { password: get("password"), callbackURL: "/" });
       if (error) return { error };
-      location.href = "account.html";
+      location.href = "/account";
     });
   </script>
 </body>

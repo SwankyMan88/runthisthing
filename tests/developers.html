@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Developers screen test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -24,8 +24,8 @@
   </main>
   </div>
 
-  <script src="shared.js"></script>
-  <script>
+  <script type="module" src="/tests/shared.js"></script>
+  <script type="module">
     show("user");
     programTop("Developers", "Rock Dodge");
 
@@ -36,8 +36,8 @@
     const open = n => {
       const some = n === 1 ? [people[1]] : people;
       $("page").innerHTML = `
-        <p>Updated ${ago(some[0].date)} by <a href="profile.html?${some[0].name}">${some[0].name}</a></p>
-        <ul class="people">${some.map(p => `<li><a class="btn" href="profile.html?${p.name}"><span>
+        <p>Updated ${ago(some[0].date)} by <a href="/profile?${some[0].name}">${some[0].name}</a></p>
+        <ul class="people">${some.map(p => `<li><a class="btn" href="/profile?${p.name}"><span>
           <span class="avatar" aria-hidden="true">${p.name[0].toUpperCase()}</span>
           <span class="cut">${p.name}</span>${p.owner ? `<span class="quiet">Owner</span>` : ""}
           <span class="quiet">${p.date ? ago(p.date) : "No changes yet"}</span></span></a></li>`).join("")}</ul>`;

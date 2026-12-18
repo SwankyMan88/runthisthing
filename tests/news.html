@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>News page test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -26,7 +26,7 @@
   </main>
   </div>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
     import { loadPosts, openNews } from "/src/client/news/News.tsx";
@@ -37,16 +37,16 @@
       const [{ data: me }, { posts, error }, { data: invites }] = await Promise.all([api("/me"), loadPosts(), api("/programs/invites")]);
       show(me.name ? me : "out", "news");
       if (Array.isArray(invites)) for (const i of invites) posts.push({
-        id: "i" + i.id, by: i.by, at: new Date(i.created), text: "", up: 0, down: 0, did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: i.img, url: "program.html?" + i.id },
+        id: "i" + i.id, by: i.by, at: new Date(i.created), text: "", up: 0, down: 0, did: "invited you to", toYou: true, program: { name: i.name, by: i.by, img: i.img, url: "/program?" + i.id },
         answer: async yes => (await api(`/programs/${i.id}/${yes ? "join" : "leave"}`, {})).error,
       });
       if (error) $("feed").textContent = error;
-      else openNews($("feed"), { user: me.name, img: me.img, bonds: Object.fromEntries(posts.filter(p => p.bond).map(p => [p.by, p.bond])), follow: saveFollow, programs: (me.programs ?? []).map(p => ({ ...p, url: "program.html?" + p.id })), start: posts, saves: true });
+      else openNews($("feed"), { user: me.name, img: me.img, bonds: Object.fromEntries(posts.filter(p => p.bond).map(p => [p.by, p.bond])), follow: saveFollow, programs: (me.programs ?? []).map(p => ({ ...p, url: "/program?" + p.id })), start: posts, saves: true });
     }
 
     // fake posts, delete later
     const at = hours => new Date(Date.now() - hours * 3600000);
-    const program = (name, by, img) => ({ name, by, img, url: "run.html?" + encodeURIComponent(name) });
+    const program = (name, by, img) => ({ name, by, img, url: "/run?" + encodeURIComponent(name) });
     const dodge = program("Space Dodge", "orbitkid", programs[0][5]), hills = program("Hills", "pixelfern", programs[1][5]);
     const post = (id, by, hours, text, up, more) => ({ id, by, at: at(hours), text, up, down: 0, comments: [], ...more });
     const posts = [
@@ -71,10 +71,10 @@
       post("a2", "pixelfern", 5, "", 0, { did: "made", program: program("Cloud maker with a really long name", "pixelfern", square(200)) }),
       post("a10", "mossy", 0.2, "", 0, { did: "invited you to", toYou: true, program: program("Cat Dodge", "mossy", square(120)), answer: async () => "" }),
       post("a3", "mossy", 3, "", 0, { did: "followed you", toYou: true }),
-      post("a5", "newperson", 1.5, "@orbitkid whoa, I never got that far", 0, { did: "replied to you on", toYou: true, where: { name: "Rock Dodge", url: "discussion.html#comment-c1" } }),
+      post("a5", "newperson", 1.5, "@orbitkid whoa, I never got that far", 0, { did: "replied to you on", toYou: true, where: { name: "Rock Dodge", url: "/discussion#comment-c1" } }),
       post("a6", "pixelfern", 0.5, "It's just a circle lol", 0, { did: "replied to you on", toYou: true, where: { name: "pixelfern's post", url: "#comment-n4" } }),
       post("a7", "mossy", 7, "finally", 0, { did: "commented on", where: { name: "RunThisThing's post", url: "#comment-n1" } }), // shouldn't show
-      post("a8", "pixelfern", 4.5, "Oh nice find, fixed it", 0, { did: "replied in your thread on", toYou: true, where: { name: "Rock Dodge", url: "discussion.html#comment-b1" } }),
+      post("a8", "pixelfern", 4.5, "Oh nice find, fixed it", 0, { did: "replied in your thread on", toYou: true, where: { name: "Rock Dodge", url: "/discussion#comment-b1" } }),
       post("a4", "grumpy", 1, "", 0, { did: "forked", program: dodge }),
       ...Array.from({ length: 14 }, (_, i) => post("m" + i, i % 2 ? "mossy" : "newperson", 50 + i * 9, `Day ${14 - i} of making a game every day`, 14 - i)),
     ];

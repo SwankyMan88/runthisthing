@@ -29,4 +29,4 @@ export const saveBlock = async (name: string, on: boolean) => (await api(`/peopl
 export const saveReport = async (name: string, reason: string, details: string) => (await api(`/people/${encodeURIComponent(name)}/report`, { reason, details })).error;
 
 // TODO: pick the real addresses
-export const profileOf = (name: string) => "me.html?" + encodeURIComponent(name);
+export const profileOf = (name: string) => "/me?" + encodeURIComponent(name);

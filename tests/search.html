@@ -5,15 +5,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Search page test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
   <div class="layout">
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main class="program">
-    <form class="search phone" role="search" action="search.html" id="here"></form>
+    <form class="search phone" role="search" action="/search" id="here"></form>
     <section id="people-box" hidden>
       <div class="page-top"><h2>People</h2></div>
       <ul class="person-list" id="people"></ul>
@@ -24,7 +24,7 @@
   </main>
   </div>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
 
@@ -48,7 +48,7 @@
       const found = people.data ?? [];
       $("people-box").hidden = !found.length;
       $("people").innerHTML = found.map(p => `<li>${p.img ? `<img class="avatar" src="${p.img}" alt="">` : `<span class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</span>`}
-        <div><a href="me.html?${encodeURIComponent(p.name)}">${esc(p.name)}</a>${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
+        <div><a href="/me?${encodeURIComponent(p.name)}">${esc(p.name)}</a>${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
       const any = $("page").querySelector(".card");
       if (any) $("programs-top").style.display = "";
       if (!any && !found.length && !problem.textContent) $("page").innerHTML = `<p class="quiet">Nothing found.</p>`;

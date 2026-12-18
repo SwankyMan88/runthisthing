@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Community page test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -19,7 +19,7 @@
   </main>
   </div>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { api } from "/src/client/account/account.ts";
 
@@ -33,7 +33,7 @@
     });
     if (!problem.textContent && !$("page").querySelector(".card")) {
       $("sort").hidden = true;
-      $("page").innerHTML = `<p class="quiet">No programs yet.</p><a class="btn btn-main" href="program.html?new"><span>${icon("plus")}New program</span></a>`;
+      $("page").innerHTML = `<p class="quiet">No programs yet.</p><a class="btn btn-main" href="/program?new"><span>${icon("plus")}New program</span></a>`;
     }
   </script>
 </body>

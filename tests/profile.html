@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Profile page test</title>
-  <link rel="icon" href="../public/icon.svg">
-  <link rel="stylesheet" href="../public/ui.css">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
   <div id="header"></div>
@@ -17,15 +17,15 @@
 
     <p class="quiet">Test versions, not part of the page:</p>
     <div class="program-do" id="try">
-      <a class="btn" href="profile.html"><span>Yours</span></a>
-      <a class="btn" href="profile.html?mossy"><span>A friend</span></a>
-      <a class="btn" href="profile.html?brand-new"><span>Someone brand new</span></a>
+      <a class="btn" href="/profile"><span>Yours</span></a>
+      <a class="btn" href="/profile?mossy"><span>A friend</span></a>
+      <a class="btn" href="/profile?brand-new"><span>Someone brand new</span></a>
       <button class="btn" id="out"><span>Signed out</span></button>
     </div>
   </main>
   </div>
 
-  <script src="shared.js"></script>
+  <script type="module" src="/tests/shared.js"></script>
   <script type="module">
     import { openProfile } from "/src/client/people/Profile.tsx";
 
@@ -49,7 +49,7 @@
     const who = { ...(people.find(p => p.name === name) ?? { name, bio: "" }), joined: new Date(fresh ? Date.now() : "2026-03-14T12:00"), posts: fresh ? 0 : 38, comments: fresh ? 1 : 1204 };
     const theirs = fresh ? [] : Array.from({ length: 30 }, (_, i) => {
       const [title, img] = mine[i % mine.length];
-      return { name: title + (i < mine.length ? "" : " 2"), by: name, img: i ? img : space, url: "run.html?" + i, likes: (i * i * 37) % 900, forks: i % 7, developers: 1 + i % 3, at: new Date(Date.now() - i * 9e7) };
+      return { name: title + (i < mine.length ? "" : " 2"), by: name, img: i ? img : space, url: "/run?" + i, likes: (i * i * 37) % 900, forks: i % 7, developers: 1 + i % 3, at: new Date(Date.now() - i * 9e7) };
     });
     const lists = fresh ? { friends: [], followers: [], following: [] }
       : { friends: ["orbitkid", "pixelfern"], followers: ["grumpy", "orbitkid", "pixelfern", "newperson"], following: ["orbitkid", "pixelfern", "someone-with-a-long-username"] };
