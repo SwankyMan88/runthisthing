@@ -1,5 +1,14 @@
+// What programs can load: places that host files for everyone, so nobody can use one to track players.
+// People can request more. When you add one, add it to the Privacy Policy too
+const cdns = "data: blob: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://ga.jspm.io https://code.jquery.com https://ajax.googleapis.com https://raw.githubusercontent.com https://cdn.kastatic.org https://www.kasandbox.org";
+const rules = `default-src ${cdns}; script-src 'unsafe-inline' 'unsafe-eval' ${cdns}; style-src 'unsafe-inline' ${cdns} https://fonts.googleapis.com; font-src ${cdns} https://fonts.gstatic.com; webrtc 'block'; upgrade-insecure-requests`;
+
 // Runs inside every program. Sends us its console, its size if it's only a canvas, and a picture when we ask
+// ponytail: video calls ignore the rules above and give away your IP address, so they're gone. A page inside the
+// program can still get them back, until browsers support webrtc 'block'
 const code = `(() => {
+  delete window.RTCPeerConnection;
+  delete window.webkitRTCPeerConnection;
   const send = data => parent.postMessage(data, "*");
   const text = a => {
     try { return typeof a === "string" ? a : a instanceof Error ? String(a) : JSON.stringify(a) ?? String(a); }
@@ -10,9 +19,17 @@ const code = `(() => {
     const old = console[type];
     console[type] = (...a) => { old(...a); say(type, ...a); };
   }
+  const blocked = new Set();
+  addEventListener("securitypolicyviolation", e => {
+    if (!blocked.has(e.blockedURI)) send({ type: "blocked", text: e.blockedURI });
+    blocked.add(e.blockedURI);
+  });
   addEventListener("error", ({ target: t, message, filename, lineno }) => t === window
     ? send({ type: "error", text: message, file: filename, line: lineno })
-    : say("error", "Couldn't load " + (t.getAttribute("src") ?? t.getAttribute("href"))), true);
+    : setTimeout(() => {
+      const from = t.getAttribute("src") ?? t.getAttribute("href");
+      if (from ? !blocked.has(t.src || t.href) : !blocked.size) say("error", "Couldn't load " + (from ?? "an import"));
+    }), true);
   addEventListener("unhandledrejection", e => say("error", e.reason));
 
   let canvas;
@@ -86,5 +103,5 @@ const code = `(() => {
 })()`;
 
 // one line so line numbers in errors stay right, and after the doctype so it still counts
-const tag = `<script>${code.replace(/\n\s*/g, " ")}</script>`;
+const tag = `<meta http-equiv="Content-Security-Policy" content="${rules}"><script>${code.replace(/\n\s*/g, " ")}</script>`;
 export const withSpy = (html: string) => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found + tag);

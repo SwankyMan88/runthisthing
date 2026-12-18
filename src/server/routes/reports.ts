@@ -2,7 +2,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 
-const kinds = new Set(["comment", "post", "program", "person"]);
+const kinds = new Set(["comment", "post", "program", "person", "site"]);
 
 export function reports(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
   const router = Router();
@@ -19,7 +19,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
       SELECT r.kind, r.target, count(*) AS count, max(r.created) AS last, json_group_array(json_object('reason', r.reason, 'details', r.details)) AS said,
         coalesce(c.text, w.text, o.bio) AS text, coalesce(p.name, o.name) AS name,
         coalesce(${name("c.author")}, ${name("w.author")}, ${name("p.owner")}) AS by,
-        c.program AS onProgram, c.post AS onPost, c.deleted, (c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL) AS gone
+        c.program AS onProgram, c.post AS onPost, c.deleted, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL) AS gone
       FROM reports r
         LEFT JOIN comments c ON r.kind = 'comment' AND c.id = CAST(r.target AS INTEGER)
         LEFT JOIN posts w ON r.kind = 'post' AND w.id = CAST(r.target AS INTEGER)
@@ -27,6 +27,18 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         LEFT JOIN people o ON r.kind = 'person' AND o.id = r.target
       WHERE r.closed IS NULL GROUP BY r.kind, r.target ORDER BY count DESC, last DESC LIMIT 100`).all<{ said: string }>();
     res.json(results.map(r => ({ ...r, said: JSON.parse(r.said) })));
+  });
+
+  // a request to let programs load from a site. Allowing it means adding it to spy.ts
+  router.post("/sites", async (req, res) => {
+    const me = await userId(req), url = URL.parse(String(req.body?.url ?? ""));
+    if (!me) return void res.status(401).json({ error: "Sign in to request it" });
+    if (!url || !/^(https?|wss?):$/.test(url.protocol) || !/^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/.test(url.hostname) || url.hostname.length > 253) return void res.status(400).json({ error: "Can't request that" });
+    const { meta } = await db.prepare(`INSERT INTO reports (person, kind, target, reason, details) SELECT id, 'site', ?2, 'Request', ?3 FROM people
+      WHERE id = ?1 AND (SELECT count(*) FROM reports WHERE person = ?1 AND kind = 'site' AND closed IS NULL) < 20
+      ON CONFLICT DO UPDATE SET details = excluded.details`).bind(me, url.hostname, (url.origin + url.pathname).slice(0, 500)).run();
+    if (!meta.changes) return void res.status(429).json({ error: "Too many requests" });
+    res.json({});
   });
 
   // removing a profile only clears its picture, banner and bio. TODO: banning
@@ -41,6 +53,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         db.prepare("DELETE FROM comments WHERE id IN (?1, ?2) AND deleted = 1 AND NOT EXISTS (SELECT 1 FROM comments r WHERE r.parent = comments.id)").bind(target, parent),
         db.prepare("DELETE FROM comments WHERE id = ? AND deleted = 1 AND NOT EXISTS (SELECT 1 FROM comments r WHERE r.parent = comments.id)").bind(parent), // the gap above it
       ],
+      site: [],
       post: [db.prepare("DELETE FROM posts WHERE id = ?").bind(target)],
       program: [db.prepare("DELETE FROM programs WHERE id = ?").bind(target)],
       person: req.body?.remove === "account"

@@ -627,6 +627,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .console-lines { height: 160px; overflow-y: auto; font: 13px/1.5 ui-monospace, Consolas, monospace; }
 .console-lines p { display: flex; gap: 8px; margin: 0; padding: 4px 12px; border-top: 1px solid var(--card); white-space: pre-wrap; overflow-wrap: anywhere; }
 .console-lines svg { flex: none; }
+.console-lines .btn { flex: none; align-self: start; margin-left: auto; min-height: 0; height: 28px; font-size: 13px; }
 .is-error { color: var(--danger); }
 .is-warn { color: var(--warning); }
 .is-info { color: var(--info); }

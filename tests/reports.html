@@ -42,6 +42,7 @@
       post: () => `<a href="news.html#post-${r.target}">Post</a> by ${person(r.by)}`,
       program: () => `<a href="program.html?${r.target}">${esc(r.name)}</a> by ${person(r.by)}`,
       person: () => `Profile of ${person(r.name)}`,
+      site: () => `Let programs load from <b>${esc(r.target)}</b>`,
     })[r.kind]();
     const removeWord = { comment: "Delete", post: "Delete", program: "Delete", person: "Clear profile" };
 
@@ -50,13 +51,13 @@
       row.className = "comment";
       row.innerHTML = `<div class="comment-body">
         <div class="comment-top"><span>${r.gone || r.deleted ? "Already gone" : what(r)}</span>
-          <span class="quiet">${r.count} ${r.count === 1 ? "report" : "reports"} · ${ago(new Date(r.last))}</span></div>
+          <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}</span></div>
         <p class="said"></p>
         <ul class="quiet">${r.said.map(s => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>
         <div class="program-do">
-          ${r.gone || r.deleted ? "" : `<button class="btn btn-danger can-load" value="remove"><span>${removeWord[r.kind]}</span></button>`}
+          ${r.gone || r.deleted || r.kind === "site" ? "" : `<button class="btn btn-danger can-load" value="remove"><span>${removeWord[r.kind]}</span></button>`}
           ${r.kind === "person" && !r.gone ? `<button class="btn btn-danger can-load" value="account"><span>Delete account</span></button>` : ""}
-          <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted ? "Close" : "Keep it"}</span></button>
+          <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted || r.kind === "site" ? "Close" : "Keep it"}</span></button>
         </div>
         <p class="account-error" role="alert"></p>
       </div>`;

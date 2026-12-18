@@ -536,6 +536,21 @@ test("moderators", async () => {
   close();
 });
 
+test("requesting sites for programs", async () => {
+  const { call, db, close } = await start();
+  db.exec("INSERT INTO moderators (person) VALUES ('c')");
+  const ask = async (who: string, url?: string) => (await call("POST", "/sites", who, { url })).status;
+  assert.deepEqual([await ask("", "https://i.example.com/a.png"), await ask("a"), await ask("a", "data:,x"), await ask("a", "http://127.0.0.1/x"), await ask("a", "http://localhost/x")], [401, 400, 400, 400, 400]);
+  assert.deepEqual([await ask("a", "https://i.example.com/a.png?me=1"), await ask("a", "https://i.example.com/b.png"), await ask("b", "http://I.example.com/c.png")], [200, 200, 200]);
+  const [r, ...more] = (await call("GET", "/reports", "c")).data;
+  assert.deepEqual([r.kind, r.target, r.count, r.gone, more.length], ["site", "i.example.com", 2, 0, 0]);
+  assert.deepEqual(r.said.map((s: any) => s.details).sort(), ["http://i.example.com/c.png", "https://i.example.com/b.png"]);
+  assert.deepEqual([(await call("POST", "/reports/site/i.example.com", "c", { remove: false })).status, (await call("GET", "/reports", "c")).data.length], [200, 0]);
+  for (let i = 0; i < 20; i++) await ask("a", `https://s${i}.example.com/`);
+  assert.equal(await ask("a", "https://more.example.com/"), 429);
+  close();
+});
+
 test("notifications", async () => {
   const { call, db, close } = await start();
   const notes = async (who = "a") => (await call("GET", "/notifications", who)).data.map((n: any) => `${n.name} ${n.kind}${n.new ? " new" : ""}`);
@@ -553,7 +568,7 @@ test("notifications", async () => {
   await call("POST", `/${program}/comments`, "a", { text: "my own" });
   const mine = (await call("POST", "/", "b", { name: "z", files })).data.id;
   await call("POST", `/${mine}/developers`, "b", { name: "orbitkid" });
-  db.exec("UPDATE follows SET created = 1; UPDATE programs SET created = 2 WHERE forked_from IS NOT NULL"); // so the order doesn't tie
+  db.exec("UPDATE follows SET created = 1; UPDATE programs SET created = 2 WHERE forked_from IS NOT NULL; UPDATE comments SET created = created - 100 + id * 10"); // so the order doesn't tie
 
   assert.deepEqual(await notes(), ["mossy invite new", "newperson comment new", "newperson reply new", "mossy comment new", "mossy fork new", "mossy follow new"]);
   assert.deepEqual([await unread(), await notes("b"), await unread("c")], [6, ["newperson reply new", "orbitkid reply new"], 0]);

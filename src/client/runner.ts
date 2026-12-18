@@ -1,4 +1,5 @@
 // The program window: play, stop, console and fullscreen. Used by the Run and Code screens
+import { api } from "./account/account.ts";
 import * as icons from "./icons.ts";
 import { withSpy } from "./spy.ts";
 
@@ -13,6 +14,27 @@ export type Program = {
 const signs: Record<string, string> = { error: icons.circleX, warn: icons.warning, info: icons.info };
 
 type Options = { pane?: boolean; onStop?: (picture: string) => void };
+
+// programs can't send their own window to another site either. That part has to come from our page
+const noFrames = document.createElement("meta");
+noFrames.httpEquiv = "Content-Security-Policy";
+noFrames.content = "frame-src about:";
+document.head.append(noFrames);
+
+/** Asks moderators to let programs load from a site */
+function requestButton(url: string) {
+  const b = document.createElement("button");
+  b.className = "btn btn-second can-load";
+  b.innerHTML = "<span>Request</span>";
+  b.onclick = async () => {
+    b.classList.add("is-loading");
+    const { error } = await api("/sites", { url });
+    b.classList.remove("is-loading");
+    b.disabled = !error;
+    b.firstElementChild!.textContent = error || "Requested";
+  };
+  return b;
+}
 
 export function createRunner(root: HTMLElement, { pane = false, onStop }: Options = {}) {
   root.className = "runner" + (pane ? " is-pane" : "");
@@ -53,7 +75,8 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     badge.textContent = n > 99 ? "99+" : `${n}`;
     badge.ariaLabel = `${n} errors`;
   };
-  const clear = () => { lines.replaceChildren(); setErrors(0); };
+  const sites = new Set<string | undefined>(); // ones with a Request button
+  const clear = () => { lines.replaceChildren(); sites.clear(); setErrors(0); };
 
   // phones and tablets shrink a canvas so all of it fits, and so does the Code screen. The Run screen scrolls on computers
   const touch = matchMedia("(max-width: 640px), (max-height: 479px), (pointer: coarse)");
@@ -133,17 +156,21 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.(/^data:image\/jpeg;base64,[\w+/]+=*$/.test(url) ? url : "");
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
     if (type === "size") return resize(w, h);
-    if (!["log", "info", "warn", "error"].includes(type)) return;
+    if (!["log", "info", "warn", "error", "blocked"].includes(type)) return;
     const atEnd = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 10;
     const p = document.createElement("p");
-    p.className = `is-${type}`;
-    p.innerHTML = signs[type] ?? "";
+    const blocked = type === "blocked", kind = blocked ? "error" : type;
+    p.className = `is-${kind}`;
+    p.innerHTML = signs[kind] ?? "";
     const where = line ? ` (${[program.names?.get(file), `line ${+line}`].filter(Boolean).join(", ")})` : "";
-    p.append(String(text).slice(0, 5000) + where);
+    p.append((blocked ? "Programs can't load from " : "") + String(text).slice(0, 5000) + where);
+    const site = URL.parse(String(text))?.hostname;
+    if (blocked && !sites.has(site)) p.append(requestButton(String(text)));
+    if (blocked) sites.add(site);
     lines.append(p);
     if (lines.children.length > 200) lines.firstChild!.remove();
     if (atEnd) lines.scrollTop = lines.scrollHeight;
-    if (type === "error") setErrors(errors + 1);
+    if (kind === "error") setErrors(errors + 1);
   };
 
   // saves room for the scrollbar so a tall canvas doesn't also scroll sideways
