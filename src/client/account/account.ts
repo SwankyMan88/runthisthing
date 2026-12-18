@@ -1,5 +1,6 @@
 // Signing up, signing in, and getting back in when you forget your password
 import { oldEnough } from "../../age.ts";
+import { terms } from "../../terms.ts";
 
 export async function api(path: string, body?: object, method = body ? "POST" : "GET") {
   try {
@@ -65,12 +66,13 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
 
   const signUpEmail = () => show({
     title: "Sign up",
-    inside: email + newPassword,
+    inside: email + newPassword + `<label class="account-check"><input type="checkbox" name="terms" required>
+      <span>I agree to the <a href="legal.html#terms" target="_blank">Terms</a> and <a href="legal.html#privacy" target="_blank">Privacy Policy</a></span></label>`,
     button: "Sign up",
     links: [["I already have an account", signIn]],
     async send(get) {
       const to = get("email");
-      const { error } = await api("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, callbackURL: here + "?name" });
+      const { error } = await api("/auth/sign-up/email", { name: "", email: to, password: get("password"), born, terms, callbackURL: here + "?name" });
       if (error) return error;
       checkEmail(to);
     },

@@ -2,6 +2,7 @@
 import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { oldEnough } from "../age.ts";
+import { terms } from "../terms.ts";
 
 type Setup = {
   database: BetterAuthOptions["database"];
@@ -35,6 +36,7 @@ export const makeAuth = ({ database, site, secret, send, later }: Setup) => {
     },
     // a new email has to be okayed from the old one first, then confirmed from the new one
     user: {
+      additionalFields: { terms: { type: "string", required: false } },
       changeEmail: {
         enabled: true,
         sendChangeEmailConfirmation: ({ user, newEmail, url }) => mail(user.email, "Change your email?", `Someone asked to change your RunThisThing email to ${newEmail}. To let them, open this:\n${url}\n\nIf it wasn't you, ignore it and change your password.`),
@@ -56,6 +58,7 @@ export const makeAuth = ({ database, site, secret, send, later }: Setup) => {
     hooks: {
       before: createAuthMiddleware(async ctx => {
         if (ctx.path === "/sign-up/email" && !oldEnough(ctx.body?.born)) throw new APIError("FORBIDDEN", { message: "You can't make an account right now." });
+        if (ctx.path === "/sign-up/email" && ctx.body?.terms !== terms) throw new APIError("BAD_REQUEST", { message: "Agree to the Terms to make an account." });
       }),
     },
   });

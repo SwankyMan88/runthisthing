@@ -164,6 +164,10 @@ const sidebar = (user, programs, page) => `<div>
     <button class="btn" id="more"><span>Show more</span></button>
     ${programs.length ? `<a class="btn" href="${user.real ? "me" : "profile"}.html"><span>View all</span></a>` : ""}
   </div>`}
+  <nav class="side-legal quiet" aria-label="Policies">
+    ${[["terms", "Terms"], ["privacy", "Privacy"], ["guidelines", "Guidelines"], ["copyright", "Copyright"], ["parents", "Parents"]].map(([at, name]) => `<a href="legal.html#${at}">${name}</a>`).join("")}
+    <a href="https://github.com/getlowarc/runthisthing">Source code</a>
+  </nav>
 </div>`;
 
 const side = $("side");

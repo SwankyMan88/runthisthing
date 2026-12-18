@@ -62,4 +62,15 @@ const onError: ErrorRequestHandler = (error, _req, res, next) => {
 app.use(onError);
 
 app.listen(3000);
-export default httpServerHandler({ port: 3000 });
+const node = httpServerHandler({ port: 3000 });
+
+// Mississippi and Tennessee want age checks and parent consent for every account, so no sign-ups from there for now
+const closed = new Set(["MS", "TN"]);
+export default {
+  fetch(req: Request & { cf?: { country?: string; regionCode?: string } }, ...rest: unknown[]) {
+    if (req.url.includes("/api/auth/sign-up") && req.cf?.country === "US" && closed.has(req.cf.regionCode ?? "")) {
+      return Response.json({ message: "You can't make an account from your state right now." }, { status: 403 });
+    }
+    return (node as { fetch: Function }).fetch(req, ...rest);
+  },
+};

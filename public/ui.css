@@ -753,3 +753,16 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .team-top .profile-do { flex-basis: 100%; }
   .notes > div { position: fixed; top: 52px; right: 8px; left: 8px; width: auto; }
 }
+.account .account-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.account .account-check input { width: 18px; height: 18px; padding: 0; margin: 3px 0 0; flex: none; accent-color: var(--main); }
+
+/* terms and policies */
+.legal { max-width: 760px; line-height: 1.6; }
+.legal section { scroll-margin-top: 72px; margin-bottom: 48px; }
+.legal h1 { font-size: 28px; margin: 24px 0 8px; }
+.legal h2 { font-size: 18px; margin: 24px 0 4px; }
+.legal ul { padding-left: 20px; }
+.legal li { margin-bottom: 4px; }
+.legal .tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.side-legal { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 16px; font-size: 13px; }
+.side-legal a { color: inherit; }

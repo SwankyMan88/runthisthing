@@ -31,7 +31,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
 
   // removing a profile only clears its picture, banner and bio. TODO: banning
   router.post("/reports/:kind/:target", async (req, res) => {
-    const me = await moderator(req), { kind, target } = req.params, removed = req.body?.remove === true;
+    const me = await moderator(req), { kind, target } = req.params, removed = req.body?.remove === true || req.body?.remove === "account";
     if (!me) return void res.status(403).json({ error: "Only moderators can do that." });
     if (!kinds.has(kind)) return void res.status(400).json({ error: "That request doesn't look right." });
     const parent = kind === "comment" && removed ? (await db.prepare("SELECT parent FROM comments WHERE id = ?").bind(target).first<{ parent: number | null }>())?.parent ?? 0 : 0;
@@ -43,7 +43,9 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
       ],
       post: [db.prepare("DELETE FROM posts WHERE id = ?").bind(target)],
       program: [db.prepare("DELETE FROM programs WHERE id = ?").bind(target)],
-      person: [db.prepare("UPDATE people SET bio = '', picture = NULL, banner = NULL WHERE id = ?").bind(target)],
+      person: req.body?.remove === "account"
+        ? [db.prepare(`DELETE FROM "user" WHERE id = ? AND id NOT IN (SELECT person FROM moderators)`).bind(target)] // under 13, everything goes
+        : [db.prepare("UPDATE people SET bio = '', picture = NULL, banner = NULL WHERE id = ?").bind(target)],
     }[kind]!;
     const [closed] = await db.batch([
       db.prepare("UPDATE reports SET closed = ?, closed_by = ?, outcome = ? WHERE kind = ? AND target = ? AND closed IS NULL").bind(Date.now(), me, removed ? "removed" : "kept", kind, target),

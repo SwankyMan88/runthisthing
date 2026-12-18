@@ -507,7 +507,7 @@ test("moderators", async () => {
   assert.deepEqual(all[0].said.map((s: any) => s.reason).sort(), ["Mean", "Spam"]);
   assert.equal(all[0].onProgram, program);
 
-  const act = async (who: string, kind: string, target: unknown, remove: boolean) => (await call("POST", `/reports/${kind}/${target}`, who, { remove })).status;
+  const act = async (who: string, kind: string, target: unknown, remove: boolean | string) => (await call("POST", `/reports/${kind}/${target}`, who, { remove })).status;
   assert.deepEqual([await act("b", "comment", reply, true), await act("c", "nope", 1, true)], [403, 400]);
   assert.deepEqual([await act("c", "comment", reply, true), await act("c", "comment", reply, true)], [200, 409]);
   assert.equal((await call("GET", `/${program}/comments`)).data.length, 0); // the gap above it went too
@@ -518,6 +518,14 @@ test("moderators", async () => {
   assert.deepEqual([(await list()).data.length, (await call("GET", "/" + program)).status], [0, 404]);
   assert.deepEqual(db.prepare("SELECT kind, outcome, closed_by FROM reports ORDER BY id").all().map((r: any) => Object.values(r).join(" ")),
     ["comment removed c", "comment removed c", "post kept c", "person removed c", "program removed c"]);
+
+  // under 13: the whole account goes, but never a moderator's
+  db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('b', '', 'b@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0)`);
+  await report("a", "/people/mossy/report", "Under 13");
+  await report("a", "/people/newperson/report", "Under 13");
+  assert.deepEqual([await act("c", "person", "b", "account"), await act("c", "person", "c", "account")], [200, 200]);
+  assert.deepEqual(db.prepare('SELECT id FROM "user"').all().map((r: any) => r.id), ["c"]);
+  assert.deepEqual([(await call("GET", "/people/mossy")).status, (await call("GET", "/people/newperson")).status], [404, 200]);
   close();
 });
 

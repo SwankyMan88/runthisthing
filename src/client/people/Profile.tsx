@@ -28,7 +28,7 @@ type Props = {
 
 const step = 24;
 const views: View[] = ["friends", "followers", "following"];
-const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Something else"];
+const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Under 13", "Something else"];
 
 export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);

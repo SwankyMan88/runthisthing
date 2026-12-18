@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { getMigrations } from "better-auth/db/migration";
 import { oldEnough } from "../src/age.ts";
+import { terms } from "../src/terms.ts";
 import { makeAuth } from "../src/server/auth.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
@@ -22,7 +23,7 @@ function start() {
   }));
   return { auth, mail, call, database };
 }
-const someone = { name: "", email: "kid@example.com", password: "correct horse", born: "2000-01", callbackURL: "/" };
+const someone = { name: "", email: "kid@example.com", password: "correct horse", born: "2000-01", terms, callbackURL: "/" };
 
 test("13 and up, going by the month", () => {
   const now = new Date("2026-12-17");
@@ -40,10 +41,13 @@ test("sign up, confirm, sign in", async () => {
   const year = new Date().getFullYear() - 10;
   assert.equal((await call("/sign-up/email", { ...someone, born: `${year}-01` })).status, 403);
   assert.equal((await call("/sign-up/email", { ...someone, born: undefined })).status, 403);
+  assert.equal((await call("/sign-up/email", { ...someone, terms: undefined })).status, 400);
+  assert.equal((await call("/sign-up/email", { ...someone, terms: "1999-01-01" })).status, 400);
   assert.equal(database.prepare('SELECT count(*) AS n FROM "user"').get()!.n, 0);
 
   const first = await call("/sign-up/email", someone);
   assert.equal(first.status, 200);
+  assert.equal(database.prepare('SELECT terms FROM "user"').get()!.terms, terms);
   assert.equal(first.headers.get("set-cookie"), null);
   assert.equal((await call("/sign-in/email", someone)).status, 403);
 
