@@ -45,7 +45,7 @@ const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 const header = user => `<header class="header">
   <div>
     <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side">${icon("menu-2")}</button>
-    <a class="logo" href="news.html">RunThisThing</a>
+    <a class="logo" href="news.html" aria-label="RunThisThing"><svg viewBox="14 4 770 186" aria-hidden="true"><use href="../public/logo.svg#logo"/></svg></a>
   </div>
   <form class="search" role="search" action="search.html">
     ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search" value="${esc(new URLSearchParams(location.search).get("q") ?? "")}" required>

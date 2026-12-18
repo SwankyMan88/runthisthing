@@ -255,7 +255,8 @@ img:is(.card-thumb, .tiny-thumb, .avatar) { object-position: top; }
 .header > div { display: flex; align-items: center; gap: 8px; }
 .header > div:last-child { justify-content: end; }
 
-.logo { color: inherit; font-size: 18px; font-weight: 700; text-decoration: none; }
+.logo { --g: var(--select); display: flex; color: inherit; }
+.logo svg { width: 157px; height: 38px; stroke: none; }
 .logo:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
 
 .search { position: relative; }
@@ -342,7 +343,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .header .btn:not(.btn-icon) { padding: 0 8px; }
   .header .search, .no-phone { display: none; }
   .phone { display: inline-grid; }
-  .logo { font-size: 15px; }
+  .logo svg { width: min(116px, 31vw); height: auto; }
 }
 
 /* program page */
