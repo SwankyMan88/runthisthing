@@ -921,3 +921,10 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
   .vote-bar.is-folded .btn + .btn, .vote-glide { transition: none; }
   .vote-bar .score, .vote-bar .btn.is-selected svg { animation: none; }
 }
+
+/* printing the terms gives all of them, without the tabs or the list */
+@media print {
+  .legal section[hidden] { display: block !important; content-visibility: visible; margin-bottom: 56px; }
+  .legal-tabs, .legal-parts { display: none !important; }
+  .legal-body { display: block; }
+}
