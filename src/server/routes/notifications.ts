@@ -18,7 +18,7 @@ export const notes = `
     SELECT iif(t.id IS NULL, 'comment', 'reply'), c.created, c.author, c.program, c.post, c.id FROM comments c LEFT JOIN comments t ON t.id = c.parent
       WHERE c.deleted = 0 AND iif(t.id IS NULL,
         c.program IN (SELECT program FROM developers WHERE person = ?1) OR c.post IN (SELECT id FROM posts WHERE author = ?1),
-        (t.author = ?1 OR EXISTS (SELECT 1 FROM comments o WHERE o.parent = t.id AND o.author = ?1 AND o.created < c.created))
+        (t.author = ?1 OR EXISTS (SELECT 1 FROM comments o WHERE o.parent = t.id AND o.author = ?1 AND o.id < c.id))
           AND NOT EXISTS (SELECT 1 FROM muted_threads WHERE person = ?1 AND comment = t.id))
   ) WHERE who <> ?1
     AND who NOT IN (SELECT blocked FROM blocks WHERE person = ?1)
