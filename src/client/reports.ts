@@ -13,8 +13,8 @@ else if (!data.length) $("list").innerHTML = nothing;
 
 const person = (name: string) => `<a href="/me?${encodeURIComponent(name)}">${esc(name)}</a>`;
 const what = (r: any) => (({
-  comment: () => `Comment by ${person(r.by ?? "")} on <a href="${r.onProgram ? `/program?${r.onProgram}&discussion` : "/news"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
-  post: () => `<a href="/news#post-${r.target}">Post</a> by ${person(r.by)}`,
+  comment: () => `Comment by ${person(r.by ?? "")} on <a href="${r.onProgram ? `/program?${r.onProgram}&discussion` : "/"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
+  post: () => `<a href="/#post-${r.target}">Post</a> by ${person(r.by)}`,
   program: () => `<a href="/program?${r.target}">${esc(r.name)}</a> by ${person(r.by)}`,
   person: () => `Profile of ${person(r.name)}`,
   team: () => `Team <a href="/team?${encodeURIComponent(r.name)}">${esc(r.name)}</a>${r.by ? ` led by ${person(r.by)}` : ""}`,

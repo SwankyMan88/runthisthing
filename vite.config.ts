@@ -2,12 +2,12 @@ import react from "@vitejs/plugin-react";
 import { existsSync, readdirSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
-// /news opens news.html, same as the live site. The ones with made-up data come from tests/
+// /me opens me.html and / opens index.html, same as the live site. The ones with made-up data come from tests/
 const names: Plugin = {
   name: "names",
   configureServer: server => void server.middlewares.use((req, _res, next) => {
-    const [, name, query = ""] = /^\/([a-z]+)(\?.*)?$/.exec(req.url ?? "") ?? [];
-    const page = req.url === "/" ? "news" : name, folder = page && ["pages", "tests"].find(f => existsSync(`${f}/${page}.html`));
+    const [, name, query = ""] = /^\/([a-z]*)(\?.*)?$/.exec(req.url ?? "") ?? [];
+    const page = name === "" ? "index" : name, folder = page && ["pages", "tests"].find(f => existsSync(`${f}/${page}.html`));
     if (folder) req.url = `/${folder}/${page}.html${query}`;
     next();
   }),

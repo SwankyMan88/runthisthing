@@ -51,7 +51,7 @@ type Me = { name?: string; img?: string; unread?: number; moderator?: number; re
 const header = (user?: Me) => `<header class="header">
   <div>
     <button class="btn btn-icon" id="menu" aria-label="Menu" aria-controls="side">${icon("menu-2")}</button>
-    <a class="logo" href="/news" aria-label="RunThisThing"><svg viewBox="14 4 770 186" aria-hidden="true"><use href="/logo.svg#logo"/></svg></a>
+    <a class="logo" href="/" aria-label="RunThisThing"><svg viewBox="14 4 770 186" aria-hidden="true"><use href="/logo.svg#logo"/></svg></a>
   </div>
   <form class="search" role="search" action="/search">
     ${icon("search")}<input type="search" name="q" placeholder="Search" aria-label="Search" value="${esc(new URLSearchParams(location.search).get("q") ?? "")}" required>
@@ -96,7 +96,7 @@ export const ago = (date: Date) => `<time datetime="${date.toISOString()}" title
 const sidebar = (programs: Me["programs"], page?: string) => `<div>
   <button class="btn btn-icon side-close" id="close" aria-label="Close menu">${icon("x")}</button>
   <nav id="pages" aria-label="Site">
-    ${([["news", "News", "/news"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => {
+    ${([["news", "News", "/"], ["world", "Community", "/community"], ["school", "Learn", "/learn"]] as const).map(([image, name, to]) => {
       const here = name.toLowerCase() === page;
       return `<a class="btn${here ? " is-selected" : ""}" ${here ? 'aria-current="page"' : ""} href="${to}"><span>${icon(image)}${name}</span></a>`;
     }).join("")}
@@ -174,13 +174,13 @@ const note = (n: any) => {
   const [did, to] = ({
     follow: [`${who} followed you`, `/me?${encodeURIComponent(n.name)}`],
     fork: [`${who} forked ${on}`, `/program?${n.program}`],
-    invite: [`${who} invited you to ${on}`, "/news"],
+    invite: [`${who} invited you to ${on}`, "/"],
     team: [`${who} invited you to the team <b>${esc(n.team ?? "")}</b>`, `/team?${encodeURIComponent(n.team ?? "")}`],
     comment: [`${who} commented on ${n.program ? on : "your post"}`],
     reply: [`${who} replied on ${on}`],
     removed: [(n.removedKind === "suspended" ? `Moderators suspended your account${n.text ? ` until ${new Date(+n.text).toLocaleDateString(undefined, { dateStyle: "long" })}` : ""}` : n.removedKind === "name" ? "Moderators changed your name" : `Moderators removed your ${{ comment: "comment", post: "post", program: "program", person: "profile picture, banner and bio", team: "team", suggestion: "suggestion" }[n.removedKind as "post"]}`) + `${n.reason ? ` for <b>${esc(n.reason)}</b>` : ""}`, "/legal#guidelines"],
   } as Record<string, string[]>)[n.kind] ?? [];
-  const link = to ?? (n.program ? `/program?${n.program}&discussion#comment-${n.comment}` : `/news#comment-${n.comment}`);
+  const link = to ?? (n.program ? `/program?${n.program}&discussion#comment-${n.comment}` : `/#comment-${n.comment}`);
   return `<a class="note${n.new ? " new" : ""}" href="${link}"><span>${did} <span class="quiet">${ago(new Date(n.at))}</span></span>${n.text && n.removedKind !== "suspended" ? `<span class="quiet cut">${esc(n.text)}</span>` : ""}</a>`;
 };
 
