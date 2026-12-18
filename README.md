@@ -31,7 +31,7 @@ Share ideas in [Discussions](https://github.com/getlowarc/runthisthing/discussio
 
 ## License
 
-Copyright (c) 2026 Nolan Baxter. Licensed under the [GNU AGPL v3.0](LICENSE).
+Copyright (c) 2026 Nolan Baxter. Licensed under the [GNU AGPL v3.0](LICENSE). The RunThisThing name and logo aren't covered by it, so use your own if you run a copy.
 
 ---
 
