@@ -6,7 +6,7 @@ import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { report } from "../things.ts";
 import { slug } from "../../address.ts";
 
-const biggest = 1_000_000;
+const biggest = 1_000_000, perDay = 60;
 
 // the files go in as one piece of JSON, so it's one query no matter how many there are
 const addFiles = "INSERT INTO files (program, path, text) SELECT ?1, key, value FROM json_each(?2)";
@@ -41,6 +41,9 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   };
   const named = (person: string) => db.prepare("SELECT 1 FROM people WHERE id = ?").bind(person).first();
 
+  // ponytail: a burst sent all at once can slip a few past this. Make it a trigger if anyone does that
+  const full = async (person: string) => (await db.prepare("SELECT count(*) AS n FROM programs WHERE owner = ? AND created > ?").bind(person, Date.now() - 86400000).first<{ n: number }>())!.n >= perDay;
+
   const read = (files: any): { files?: string; error?: string } => {
     if (!files || typeof files !== "object" || Array.isArray(files)) return { error: "There aren't any files." };
     const error = filesError(Object.entries(files));
@@ -62,6 +65,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
     if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
+    if (await full(person)) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
     const { files, error } = read(req.body?.files);
@@ -151,6 +155,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to fork." });
     if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
+    if (await full(person)) return void res.status(429).json({ error: `You can make ${perDay} programs a day, counting forks. Try again tomorrow.` });
     const { files, error } = req.body?.files ? read(req.body.files) : {};
     const base = files && req.body.base ? read(req.body.base) : {};
     if (error || base.error) return void res.status(400).json({ error: error ?? base.error });

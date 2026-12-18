@@ -206,6 +206,18 @@ test("invite, join, remove and leave", async () => {
   close();
 });
 
+test("60 new programs a day, counting forks", async () => {
+  const { call, db, close } = await start();
+  const { id, updated } = (await call("POST", "/", "a", { name: "x", files })).data;
+  const make = async (who: string) => (await call("POST", "/", who, { name: "x", files })).status, fork = async (who: string) => (await call("POST", `/${id}/fork`, who, {})).status;
+  db.exec("WITH n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 58) INSERT INTO programs (owner, name) SELECT 'a', 'x' FROM n");
+  assert.deepEqual([await fork("a"), await fork("a"), await make("a"), await make("b")], [201, 429, 429, 201]);
+  assert.equal((await call("PUT", `/${id}/files`, "a", { base: updated, files })).status, 200); // saving still works
+  db.exec("UPDATE programs SET created = created - 86400001 WHERE id = (SELECT id FROM programs WHERE owner = 'a' LIMIT 1)");
+  assert.deepEqual([await make("a"), await make("a")], [201, 429]);
+  close();
+});
+
 test("merge", () => {
   const go = (base: object, now: object, theirs: object, keep: "now" | "theirs" = "theirs") => {
     const [a, b, c] = [base, now, theirs].map(f => new Map<string, string>(Object.entries(f)));
