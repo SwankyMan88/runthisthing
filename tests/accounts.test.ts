@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { getMigrations } from "better-auth/db/migration";
 import { oldEnough } from "../src/age.ts";
 import { terms } from "../src/terms.ts";
+import { asHtml, asText } from "../src/server/email.ts";
 import { makeAuth } from "../src/server/auth.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
@@ -16,7 +17,7 @@ function start() {
   const mail: { to: string; subject: string; link: string }[] = [];
   const auth = makeAuth({
     database, site, secret: "Zk3v9QpX7sLr2TnB8wYc5HfJ1mDa6GeU", later: () => {},
-    send: async (to, subject, text) => { mail.push({ to, subject, link: /http\S+/.exec(text)![0] }); },
+    send: async (to, email) => { mail.push({ to, subject: email.subject, link: /http\S+/.exec(asText(email))![0] }); },
   });
   const call = (path: string, body?: object, headers = {}) => auth.handler(new Request(path.startsWith("http") ? path : site + "/api/auth" + path, {
     method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: site, ...headers },
@@ -107,4 +108,10 @@ test("changing your email and deleting your account", async () => {
   assert.equal((await as("/delete-user", { password: "wrong horse" })).status, 400);
   assert.equal((await as("/delete-user", { password: someone.password })).status, 200);
   assert.deepEqual([database.prepare('SELECT count(*) AS n FROM "user"').get()!.n, database.prepare("SELECT count(*) AS n FROM people").get()!.n], [0, 0]);
+});
+
+test("emails can't be used to sneak in HTML", () => {
+  const html = asHtml({ subject: "Hi", before: `to "<img src=x>"@evil.example`, button: "Go", url: "https://a.example/?a=1&b=2", after: "" }, "https://runthisthing.com");
+  assert.ok(!html.includes("<img src=x"));
+  assert.equal(html.split('href="https://a.example/?a=1&#38;b=2"').length, 3); // the button and the spare link
 });

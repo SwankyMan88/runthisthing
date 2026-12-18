@@ -1,4 +1,4 @@
-# RunThisThing
+<h1><picture><source srcset="public/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="public/logo.png" width="330" alt="RunThisThing"></picture></h1>
 
 A place to write programs in your browser, share them, and see what everyone else is making. Remix
 what you like, get feedback, and build things together.

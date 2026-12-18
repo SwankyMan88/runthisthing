@@ -4,6 +4,7 @@ import { httpServerHandler } from "cloudflare:node";
 import { env, waitUntil } from "cloudflare:workers";
 import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
+import { asHtml, asText, type Email } from "./email.ts";
 import { comments } from "./routes/comments.ts";
 import { people } from "./routes/people.ts";
 import { posts } from "./routes/posts.ts";
@@ -16,12 +17,11 @@ import { teams } from "./routes/teams.ts";
 const local = env.SITE?.startsWith("http://localhost:");
 
 // on your own computer they only show up in the server's window
-const escape = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const send = async (to: string, subject: string, text: string) => {
+const send = async (to: string, email: Email) => {
+  const { subject } = email, text = asText(email);
   if (local) return console.log(`\nEmail to ${to}\n${subject}\n\n${text}\n`);
   if (!env.EMAIL) throw new Error("Emails aren't set up here");
-  const html = escape(text).replace(/https?:\/\/\S+/g, url => `<a href="${url}">${url}</a>`).replace(/\n/g, "<br>");
-  await env.EMAIL.send({ from: { email: "noreply@runthisthing.com", name: "RunThisThing" }, to, subject, text, html: `<p>${html}</p>` });
+  await env.EMAIL.send({ from: { email: "noreply@runthisthing.com", name: "RunThisThing" }, to, subject, text, html: asHtml(email, env.SITE!) });
 };
 
 let made: ReturnType<typeof makeAuth> | undefined;

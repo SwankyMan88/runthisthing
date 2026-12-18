@@ -3,18 +3,19 @@ import { APIError, betterAuth, type BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { oldEnough } from "../age.ts";
 import { terms } from "../terms.ts";
+import type { Email } from "./email.ts";
 
 type Setup = {
   database: BetterAuthOptions["database"];
   site?: string;
   secret?: string;
-  send: (to: string, subject: string, text: string) => Promise<void>;
+  send: (to: string, email: Email) => Promise<void>;
   later: (work: Promise<unknown>) => void;
 };
 
 export const makeAuth = ({ database, site, secret, send, later }: Setup) => {
   if (!site || !secret) throw new Error("SITE and SECRET have to be set");
-  const mail = async (to: string, subject: string, text: string) => later(send(to, subject, text));
+  const mail = async (to: string, email: Email) => later(send(to, email));
 
   return betterAuth({
     database,
@@ -25,21 +26,33 @@ export const makeAuth = ({ database, site, secret, send, later }: Setup) => {
       enabled: true,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: ({ user, url }) => mail(user.email, "Reset your password", `Pick a new RunThisThing password here:\n${url}\n\nIf you didn't ask for this, ignore it and nothing changes.`),
-      onExistingUserSignUp: ({ user }) => mail(user.email, "You already have an account", `Someone tried to sign up for RunThisThing with this email, but it already has an account.\n\nSign in, or reset your password if you forgot it: ${site}`),
+      sendResetPassword: ({ user, url }) => mail(user.email, {
+        subject: "Reset your password", before: "Pick a new password for RunThisThing.", button: "Pick a new password", url,
+        after: "If you didn't ask for this, ignore it and nothing changes.",
+      }),
+      onExistingUserSignUp: ({ user }) => mail(user.email, {
+        subject: "You already have an account", before: "Someone tried to sign up for RunThisThing with this email, but it already has an account.", button: "Sign in", url: site,
+        after: "Forgot your password? You can reset it from there. If this wasn't you, ignore it.",
+      }),
     },
     emailVerification: {
       sendOnSignUp: true,
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
-      sendVerificationEmail: ({ user, url }) => mail(user.email, "Confirm your email", `Confirm your email for RunThisThing here:\n${url}\n\nIf this wasn't you, ignore it.`),
+      sendVerificationEmail: ({ user, url }) => mail(user.email, {
+        subject: "Confirm your email", before: "Confirm this is your email for RunThisThing.", button: "Confirm email", url,
+        after: "If this wasn't you, ignore it.",
+      }),
     },
     // a new email has to be okayed from the old one first, then confirmed from the new one
     user: {
       additionalFields: { terms: { type: "string", required: false } },
       changeEmail: {
         enabled: true,
-        sendChangeEmailConfirmation: ({ user, newEmail, url }) => mail(user.email, "Change your email?", `Someone asked to change your RunThisThing email to ${newEmail}. To let them, open this:\n${url}\n\nIf it wasn't you, ignore it and change your password.`),
+        sendChangeEmailConfirmation: ({ user, newEmail, url }) => mail(user.email, {
+          subject: "Change your email?", before: `Someone asked to change your RunThisThing email to ${newEmail}.`, button: "Change my email", url,
+          after: "If it wasn't you, ignore it and change your password.",
+        }),
       },
       deleteUser: { enabled: true },
     },
