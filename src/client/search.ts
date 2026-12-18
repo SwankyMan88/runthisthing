@@ -1,6 +1,6 @@
 import { api } from "./account/account.ts";
 import { cardGrid, toCard } from "./cards.ts";
-import { $, esc, icon, show } from "./page.ts";
+import { $, avatar, esc, icon, personLink, show } from "./page.ts";
 
 const q = new URLSearchParams(location.search).get("q")?.trim() ?? "";
 const { data: me } = await api("/me");
@@ -21,8 +21,8 @@ else {
   problem.textContent ||= people.error;
   const found = people.data ?? [];
   $("people-box").hidden = !found.length;
-  $("people").innerHTML = found.map((p: any) => `<li>${p.img ? `<img class="avatar" src="${p.img}" alt="">` : `<span class="avatar" aria-hidden="true">${esc(p.name[0].toUpperCase())}</span>`}
-    <div><a href="/me?${encodeURIComponent(p.name)}">${esc(p.name)}</a>${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
+  $("people").innerHTML = found.map((p: any) => `<li>${avatar(p.nick || p.name, p.img)}
+    <div>${personLink(p.name, p.nick)}${p.nick ? ` <span class="quiet">@${p.name}</span>` : ""}${p.bio ? `<p class="quiet">${esc(p.bio)}</p>` : ""}</div></li>`).join("");
   const any = $("page").querySelector(".card");
   if (any) $("programs-top").style.display = "";
   if (!any && !found.length && !problem.textContent) $("page").innerHTML = `<p class="quiet">Nothing found.</p>`;

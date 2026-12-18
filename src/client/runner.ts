@@ -1,25 +1,31 @@
 // The program window: play, stop, console and fullscreen. Used by the Run and Code screens
 import { api } from "./account/account.ts";
+import { addressOf } from "../address.ts";
+import { build } from "./editor/build.ts";
+import { isFolder, type Files } from "./editor/files.ts";
 import * as icons from "./icons.ts";
-import { withSpy } from "./spy.ts";
 
 export type Program = {
   name: string;
-  html: string;
+  by?: string;
+  owner?: number; // when they joined, to tell them from whoever has the username next
+  files: Files;
   size?: [number, number]; // canvas size from last time, so the window doesn't jump
   thumb?: string;
-  names?: Map<string, string>;
 };
 
 const signs: Record<string, string> = { error: icons.circleX, warn: icons.warning, info: icons.info };
 
 type Options = { pane?: boolean; onStop?: (picture: string) => void };
 
+// on your own computer, npm run dev runs them too
+const domain = location.hostname === "localhost" ? "localhost:5173" : "runthisthing.dev";
+
 // programs can't send their own window to another site either. That part has to come from our page
-const noFrames = document.createElement("meta");
-noFrames.httpEquiv = "Content-Security-Policy";
-noFrames.content = "frame-src about:";
-document.head.append(noFrames);
+const frames = document.createElement("meta");
+frames.httpEquiv = "Content-Security-Policy";
+frames.content = "frame-src blob: *." + domain;
+document.head.append(frames);
 
 /** Asks moderators to let programs load from a site */
 function requestButton(url: string) {
@@ -42,7 +48,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   root.innerHTML = `
     <div class="stage">
       <div class="screen">
-        <div class="cover"><img alt="" hidden><button class="btn btn-main" aria-label="Run">${icons.play}</button></div>
+        <div class="cover"><img alt="" hidden><button class="btn btn-main can-load" aria-label="Run">${icons.play}</button></div>
       </div>
     </div>
     <div class="run-bar">
@@ -64,9 +70,12 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   type B = HTMLButtonElement;
   const [stopButton, restartButton, consoleButton, fullButton] = [...root.querySelectorAll<B>(".run-bar .btn")] as [B, B, B, B];
 
-  let program: Program = { name: "", html: "" };
+  let program: Program = { name: "", files: new Map() };
+  let names = new Map<string, string>();
   let frame: HTMLIFrameElement | undefined;
   let next: HTMLIFrameElement | undefined; // starting up, swapped in once it's ready
+  let wantsFocus = false;
+  let ranBefore = false, stuck: ReturnType<typeof setTimeout> | undefined;
   let errors = 0;
 
   const setErrors = (n: number) => {
@@ -77,6 +86,19 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   };
   const sites = new Set<string | undefined>(); // ones with a Request button
   const clear = () => { lines.replaceChildren(); sites.clear(); setErrors(0); };
+
+  const addLine = (kind: string, text: string) => {
+    const atEnd = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 10;
+    const p = document.createElement("p");
+    p.className = `is-${kind}`;
+    p.innerHTML = signs[kind] ?? "";
+    p.append(text);
+    lines.append(p);
+    if (lines.children.length > 200) lines.firstChild!.remove();
+    if (atEnd) lines.scrollTop = lines.scrollHeight;
+    if (kind === "error") setErrors(errors + 1);
+    return p;
+  };
 
   // phones and tablets shrink a canvas so all of it fits, and so does the Code screen. The Run screen scrolls on computers
   const touch = matchMedia("(max-width: 640px), (max-height: 479px), (pointer: coarse)");
@@ -110,6 +132,9 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   };
 
   const stop = () => {
+    clearTimeout(stuck);
+    play.disabled = false;
+    play.classList.remove("is-loading");
     frame?.remove();
     next?.remove();
     frame = next = undefined;
@@ -118,15 +143,26 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
     fit();
   };
 
-  const run = (focus = true) => {
+  const run = (focus = true, waited = false) => {
     clear();
     next?.remove();
     next = document.createElement("iframe");
     next.className = "is-next";
-    next.setAttribute("sandbox", "allow-scripts");
+    next.setAttribute("sandbox", "allow-scripts allow-same-origin"); // the same as itself, not us. Saving things needs it
     next.title = program.name;
-    next.srcdoc = withSpy(program.html);
-    if (focus) next.onload = e => (e.target as HTMLIFrameElement).focus();
+    next.src = addressOf(program.name, program.by, domain) + "?start";
+    wantsFocus = focus;
+    // browsers put everything from one address in the same process, so after an endless loop nothing else from it can
+    // start. Chrome ends that process 10 seconds after its last frame is gone
+    clearTimeout(stuck);
+    if (!waited) stuck = setTimeout(() => {
+      stop();
+      addLine("warn", "This is taking a while. Trying again in 10 seconds.");
+      play.disabled = true;
+      play.classList.add("is-loading");
+      stopButton.disabled = false;
+      stuck = setTimeout(() => { stop(); run(focus, true); }, 10500);
+    }, ranBefore ? 4000 : 8000); // the first one has more to download
     screen.append(next);
     stopButton.disabled = restartButton.disabled = false;
     if (sideways.matches && !pane) root.scrollIntoView({ block: "start" });
@@ -139,6 +175,7 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
       frame = next;
       next = undefined;
       frame.className = "";
+      if (wantsFocus) frame.focus();
     }
     if (!frame) return;
     const was = { width: frame.offsetWidth, height: frame.offsetHeight };
@@ -152,25 +189,25 @@ export function createRunner(root: HTMLElement, { pane = false, onStop }: Option
   };
 
   const onMessage = (e: MessageEvent) => {
-    const { type, text, file, line, w, h, url } = e.data ?? {};
+    const { type, text, file, line, w, h, url, plain } = e.data ?? {};
     if (type === "picture" && e.source && e.source === frame?.contentWindow) return gotPicture?.(/^data:image\/jpeg;base64,[\w+/]+=*$/.test(url) ? url : "");
     if (!e.source || e.source !== (next ?? frame)?.contentWindow) return;
+    if (type === "ready") {
+      if (e.source !== next?.contentWindow) return;
+      clearTimeout(stuck);
+      ranBefore = true;
+      const base = addressOf(program.name, program.by, domain), { html, names: inside } = plain ? build(program.files) : {};
+      names = inside ?? new Map([[base, "index.html"], ...[...program.files.keys()].map(path => [base + path.split("/").map(encodeURIComponent).join("/"), path] as const)]);
+      return next.contentWindow!.postMessage({ html, owner: program.owner, files: [...program.files].filter(([path]) => !isFolder(path)) }, new URL(base).origin);
+    }
     if (type === "size") return resize(w, h);
     if (!["log", "info", "warn", "error", "blocked"].includes(type)) return;
-    const atEnd = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 10;
-    const p = document.createElement("p");
-    const blocked = type === "blocked", kind = blocked ? "error" : type;
-    p.className = `is-${kind}`;
-    p.innerHTML = signs[kind] ?? "";
-    const where = line ? ` (${[program.names?.get(file), `line ${+line}`].filter(Boolean).join(", ")})` : "";
-    p.append((blocked ? "Programs can't load from " : "") + String(text).slice(0, 5000) + where);
+    const blocked = type === "blocked";
+    const where = line ? ` (${[names.get(file), `line ${+line}`].filter(Boolean).join(", ")})` : "";
+    const p = addLine(blocked ? "error" : type, (blocked ? "Programs can't load from " : "") + String(text).slice(0, 5000) + where);
     const site = URL.parse(String(text))?.hostname;
     if (blocked && !sites.has(site)) p.append(requestButton(String(text)));
     if (blocked) sites.add(site);
-    lines.append(p);
-    if (lines.children.length > 200) lines.firstChild!.remove();
-    if (atEnd) lines.scrollTop = lines.scrollHeight;
-    if (kind === "error") setErrors(errors + 1);
   };
 
   // saves room for the scrollbar so a tall canvas doesn't also scroll sideways

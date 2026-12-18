@@ -21,7 +21,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
   // TODO: load older ones as you scroll. Past 2000, the oldest threads get left out
   router.get("/:on/comments", async (req, res) => {
     const { results } = await db.prepare(`
-      SELECT c.id, c.parent, c.text, c.created, c.edited, c.pinned, c.locked, c.deleted, iif(c.deleted, NULL, o.name) AS by,
+      SELECT c.id, c.parent, c.text, c.created, c.edited, c.pinned, c.locked, c.deleted, iif(c.deleted, NULL, o.name) AS by, iif(c.deleted, NULL, o.nick) AS byNick,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture AND NOT c.deleted) AS img,
         (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = 1 AND person <> ?2) AS up,
         (SELECT count(*) FROM comment_votes WHERE comment = c.id AND vote = -1 AND person <> ?2) AS down,
@@ -41,7 +41,7 @@ export function comments(db: D1Database, userId: (req: Request) => Promise<strin
     const text = textFrom(req.body?.text), parent = Number(req.body?.parent) || null, now = Date.now();
     if (!text) return void res.status(400).json({ error: badText("Comments") });
     const who = await db.prepare("SELECT (SELECT count(*) FROM comments WHERE author = people.id AND created > ?2) AS lately FROM people WHERE id = ?1").bind(person, now - 60000).first<{ lately: number }>();
-    if (!who) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    if (!who) return void res.status(403).json({ error: "Pick a username first." });
     if (who.lately >= 10) return void res.status(429).json({ error: "Too many comments. Wait a minute, then try again." });
 
     const made = await db.prepare(`

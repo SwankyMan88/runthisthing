@@ -3,11 +3,10 @@ import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react"
 import { createRoot } from "react-dom/client";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar } from "../Card.tsx";
+import { Avatar, PersonLink } from "../Card.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
-import { profileOf } from "../people/bond.ts";
 import { CommentBox } from "./CommentBox.tsx";
 import { Ask, Text, Votes } from "./parts.tsx";
 import { score, type Scored } from "./score.ts";
@@ -16,6 +15,7 @@ export type Comment = Scored & {
   id: string;
   parent?: string;
   by: string;
+  byNick?: string;
   img?: string;
   at: Date;
   text: string;
@@ -27,7 +27,7 @@ export type Comment = Scored & {
   reported?: boolean;
   blocked?: boolean;
 };
-type Props = { user?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; onCount?: (n: number) => void; saveTo?: string; img?: string };
+type Props = { user?: string; nick?: string; owner: string; developers: string[]; start: Comment[]; ownerIs?: string; onCount?: (n: number) => void; saveTo?: string; img?: string };
 type Change = (id: string, to: Partial<Comment>) => Promise<string>;
 
 export async function loadComments(from: string): Promise<{ comments: Comment[]; error: string }> {
@@ -41,7 +41,7 @@ export async function loadComments(from: string): Promise<{ comments: Comment[];
 
 // Without saveTo it only changes this page
 // TODO: muting does nothing until there are notifications, and new comments need a Durable Object to show up live
-export function Discussion({ user, owner, developers, start, ownerIs = "Owner", onCount, saveTo, img }: Props) {
+export function Discussion({ user, nick, owner, developers, start, ownerIs = "Owner", onCount, saveTo, img }: Props) {
   const [all, setAll] = useState(start);
   const [sort, setSort] = useState<"Recent" | "Top">("Recent");
   const [target, setTarget] = useState("");
@@ -70,7 +70,7 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
   const post = async (text: string, parent?: string) => {
     const { data, error } = await send("", { text, parent }, "POST");
     if (error) return error;
-    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0 }]);
+    setAll(old => [...old, { id: String(data.id ?? crypto.randomUUID()), parent, by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, up: 0, down: 0 }]);
     if (!parent) setSort("Recent");
     return "";
   };
@@ -112,7 +112,7 @@ export function Discussion({ user, owner, developers, start, ownerIs = "Owner", 
 
       {asking && (
         <Ask
-          what={asking.what} thing="comment" by={asking.comment.by} onClose={() => setAsking(undefined)}
+          what={asking.what} thing="comment" by={asking.comment.byNick || asking.comment.by} onClose={() => setAsking(undefined)}
           onDelete={() => remove(asking.comment)} onReport={(reason, details) => report(asking.comment, reason, details)}
         />
       )}
@@ -154,7 +154,7 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
     if (error && to.text === undefined) tell(error); // the box shows its own
     return error;
   };
-  const mine = c.by === user;
+  const mine = c.by === user, shown = c.byNick || c.by;
   const develops = !!user && developers.includes(user);
   const canReply = thread.locked ? develops : !!user;
 
@@ -180,14 +180,14 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
 
   const hidden = c.deleted ? "This comment was deleted." : c.blocked ? "You blocked this person." : c.reported ? "You reported this comment." : "";
   return (
-    <article ref={box} className={"comment" + (c.id === target ? " is-target" : "")} id={"comment-" + c.id} aria-label={hidden || "Comment by " + c.by}>
-      <Avatar name={hidden ? "" : c.by} img={hidden ? "" : c.img} />
+    <article ref={box} className={"comment" + (c.id === target ? " is-target" : "")} id={"comment-" + c.id} aria-label={hidden || "Comment by " + shown}>
+      <Avatar name={hidden ? "" : shown} img={hidden ? "" : c.img} />
       <div className="comment-body">
         {hidden ? (
           <p className="quiet">{hidden} {(c.reported || c.blocked) && <button className="link" onClick={() => unhide(c.id)}>Show it</button>}</p>
         ) : <>
           <div className="comment-top">
-            <a className="cut" href={profileOf(c.by)}>{c.by}</a>
+            <PersonLink name={c.by} nick={c.byNick} className="cut" />
             {c.by === owner && <span className="badge">{ownerIs}</span>}
             <span className="quiet">
               <time dateTime={c.at.toISOString()} title={c.at.toLocaleString()}>{ago(c.at)}</time>
@@ -196,7 +196,7 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
               {c.locked && " · Developers only"}
               {c.muted && " · Muted"}
             </span>
-            <button className="btn btn-icon" aria-label={"Options for this comment by " + c.by} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
+            <button className="btn btn-icon" aria-label={"Options for this comment by " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
           </div>
           {editing
             ? <CommentBox label="Edit your comment" button="Save" start={c.text} onCancel={() => setEditing(false)} onSend={async text => {
@@ -221,7 +221,7 @@ function One({ comment: c, thread = c, replies = [], onReply, ...shared }: OnePr
           <div className="thread">
             {open && replies.map(r => <One key={r.id} comment={r} thread={c} {...shared} onReply={() => setReplyTo(r.by === user ? "" : `@${r.by} `)} />)}
             {replyTo !== undefined && (
-              <CommentBox key={replyTo} label={"Reply to " + (replyTo.slice(1).trim() || c.by)} button="Reply" start={replyTo} onCancel={() => setReplyTo(undefined)} onSend={async text => {
+              <CommentBox key={replyTo} label={"Reply to " + (replyTo.slice(1).trim() || shown)} button="Reply" start={replyTo} onCancel={() => setReplyTo(undefined)} onSend={async text => {
                 const error = await post(text, c.id);
                 if (!error) { setReplyTo(undefined); setOpen(true); }
                 return error;

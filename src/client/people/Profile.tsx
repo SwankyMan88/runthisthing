@@ -2,15 +2,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { urgent } from "../../reasons.ts";
-import { Avatar, Card, compact, type Program } from "../Card.tsx";
+import { Avatar, Card, compact, PersonLink, type Program } from "../Card.tsx";
 import { tell } from "../comments/Discussion.tsx";
 import { Ask, showModal } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item } from "../Menu.tsx";
-import { best, followItems, followWord, friends, profileOf, status, strangers, toggle, type Bond } from "./bond.ts";
+import { best, followItems, followWord, friends, status, strangers, toggle, type Bond } from "./bond.ts";
 
-export type Person = { name: string; bio: string; img?: string; banner?: string };
+export type Person = { name: string; nick?: string; bio: string; img?: string; banner?: string };
 type View = "friends" | "followers" | "following";
 type Props = {
   user?: string;
@@ -29,7 +29,7 @@ type Props = {
 
 const step = 24;
 const views: View[] = ["friends", "followers", "following"];
-const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The name or bio isn't appropriate", "Pretending to be someone else", "Under 13", ...urgent, "Something else"];
+const reasons = ["The picture isn't appropriate", "The banner isn't appropriate", "The username, nickname or bio isn't appropriate", "Pretending to be someone else", "Under 13", ...urgent, "Something else"];
 
 export function Profile({ user, who: start, programs, people, lists, bonds: old, save, follow, blocked, block, reported, report }: Props) {
   const [who, setWho] = useState(start);
@@ -46,7 +46,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
     if (on) setBond(start.name, strangers);
     setHidden(on ? "blocked" : undefined);
   };
-  const mine = !!user && user === start.name;
+  const mine = !!user && user === start.name, shown = who.nick || who.name;
   const bond = bonds[start.name] ?? strangers;
   const view = views.find(v => hash === "#" + v);
 
@@ -76,7 +76,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
   };
   const rank = (n: string) => { const b = bonds[n] ?? strangers; return best(b) ? 2 : friends(b) ? 1 : 0; };
   // only listed when you open it, so people don't vanish while you're unfollowing
-  const shown = useMemo(() => view && list(view).sort((a, b) => rank(b) - rank(a)), [view]);
+  const listed = useMemo(() => view && list(view).sort((a, b) => rank(b) - rank(a)), [view]);
 
   const sorted = programs.toSorted((a, b) => sort === "Top" ? b.likes - a.likes : +b.at - +a.at);
   const total = (key: "likes" | "forks") => programs.reduce((n, p) => n + (p[key] ?? 0), 0);
@@ -95,7 +95,7 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
 
   if (hidden) return (
     <p className="quiet">
-      {hidden === "blocked" ? `You blocked ${who.name}.` : "You reported this profile."}{" "}
+      {hidden === "blocked" ? `You blocked ${shown}.` : "You reported this profile."}{" "}
       <button className="link" onClick={() => hidden === "blocked" ? setBlock(false) : setHidden(undefined)}>{hidden === "blocked" ? "Unblock" : "Show it"}</button>
     </p>
   );
@@ -104,15 +104,15 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
     <header className={"profile-top" + (who.banner ? " has-banner" : "")}>
       {who.banner && <img className="profile-banner" src={who.banner} alt="" />}
       <div className="profile-who">
-        <Avatar name={who.name} img={who.img} />
+        <Avatar name={shown} img={who.img} />
         <div className="profile-name">
-          <h1>{who.name}</h1>
-          {user && !mine && status(bond) && <span className="quiet">{status(bond)}</span>}
+          <h1>{shown}</h1>
+          <span className="quiet">@{who.name}{user && !mine && status(bond) && " · " + status(bond)}</span>
         </div>
         <div className="profile-do">
           {mine && <button className="btn btn-second" onClick={() => setAsking("edit")}><span>Edit</span></button>}
           {user && !mine && <button className={"btn " + (bond.you ? "btn-second" : "btn-main")} onClick={() => setFollow(start.name, toggle(bond))}><span>{followWord(bond)}</span></button>}
-          <button className="btn btn-icon" aria-label={"Options for " + who.name} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
+          <button className="btn btn-icon" aria-label={"Options for " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
         </div>
       </div>
       {who.bio && <p className="profile-bio">{who.bio}</p>}
@@ -139,27 +139,27 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
       )}
     </div>
 
-    {shown ? <>
-      {!shown.length && <p className="quiet">Nobody yet.</p>}
+    {listed ? <>
+      {!listed.length && <p className="quiet">Nobody yet.</p>}
       <ul className="person-list">
-        {shown.map(n => {
-          const p = people.find(x => x.name === n) ?? { name: n, bio: "" };
+        {listed.map(n => {
+          const p = people.find(x => x.name === n) ?? { name: n, bio: "" } as Person;
           const b = bonds[n] ?? strangers;
           return (
             <li key={n}>
-              <Avatar {...p} />
+              <Avatar name={p.nick || n} img={p.img} />
               <div>
-                <a href={profileOf(n)}>{n}</a> <span className="quiet">{n === user ? "You" : user && status(b)}</span>
+                <PersonLink name={n} nick={p.nick} /> <span className="quiet">{n === user ? "You" : user && status(b)}</span>
                 {p.bio && <p className="quiet">{p.bio}</p>}
               </div>
-              {user && n !== user && <button className="btn btn-second" aria-label={`${followWord(b)} ${n}`} onClick={() => setFollow(n, toggle(b))}><span>{followWord(b)}</span></button>}
+              {user && n !== user && <button className="btn btn-second" aria-label={`${followWord(b)} ${p.nick || n}`} onClick={() => setFollow(n, toggle(b))}><span>{followWord(b)}</span></button>}
             </li>
           );
         })}
       </ul>
     </> : <>
       {!programs.length && <p className="quiet">No programs yet.</p>}
-      <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} />)}</div>
+      <div className="cards">{sorted.slice(0, max).map(p => <Card key={p.url} {...p} byNick={p.by === who.name ? who.nick : p.byNick} />)}</div>
       {sorted.length > max && <button className="btn btn-second show-more" onClick={() => setMax(max + step)}><span>Show more</span></button>}
     </>}
 
@@ -169,14 +169,14 @@ export function Profile({ user, who: start, programs, people, lists, bonds: old,
       if (!error) setWho({ ...who, ...to });
       return error;
     }} />}
-    {asking === "report" && <Ask what="report" thing="profile" by={who.name} reasons={reasons} onClose={() => setAsking(undefined)} onReport={async (reason, details) => {
+    {asking === "report" && <Ask what="report" thing="profile" by={shown} reasons={reasons} onClose={() => setAsking(undefined)} onReport={async (reason, details) => {
       const error = await report?.(reason, details);
       if (error) tell(error);
       else setHidden("reported");
     }} />}
     {asking === "block" && (
       <dialog className="ask" ref={showModal} aria-labelledby="ask" onClose={() => setAsking(undefined)}>
-        <p id="ask">Block {who.name}?</p>
+        <p id="ask">Block {shown}?</p>
         <form method="dialog">
           <button className="btn btn-second"><span>Cancel</span></button>
           <button className="btn btn-danger" onClick={() => setBlock(true)}><span>Block</span></button>
@@ -211,7 +211,7 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
     const get = (key: string) => String(new FormData(e.currentTarget).get(key) ?? "").trim();
     e.preventDefault();
     const box = e.currentTarget.closest("dialog")!;
-    const problem = await onSave({ name: get("name"), bio: get("bio"), img: get("img"), banner: get("banner") });
+    const problem = await onSave({ name: who.name, nick: get("nick"), bio: get("bio"), img: get("img"), banner: get("banner") });
     if (problem) setError(problem);
     else box.close();
   };
@@ -220,7 +220,7 @@ function Edit({ who, programs, onClose, onSave }: EditProps) {
     <dialog className="ask edit-profile" ref={showModal} aria-label="Edit your profile" onClose={onClose}>
       <form method="dialog" onSubmit={save}>
         {images.length > 0 && <>{choose("img", "Picture")}{choose("banner", "Banner")}</>}
-        <label>Name <input name="name" defaultValue={who.name} required minLength={2} maxLength={30} pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" title="Letters, numbers, - and _" autoComplete="off" /></label>
+        <label>Nickname <input name="nick" defaultValue={who.nick} maxLength={30} placeholder={who.name} autoComplete="off" /></label>
         <label>Bio <textarea name="bio" rows={3} maxLength={200} defaultValue={who.bio} /></label>
         <p className="quiet">Don't share your real name, school or where you live.</p>
         {error && <p className="account-error" role="alert">{error}</p>}

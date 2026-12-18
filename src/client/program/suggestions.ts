@@ -22,7 +22,7 @@ export async function listSuggestions(box: HTMLElement, id: string, to: Links) {
   if (error || !data.length) return box.replaceChildren(make("p", "quiet", error || "No suggestions yet."));
   const list = make("ul", "person-list");
   for (const s of data) {
-    const row = make("li"), words = make("div"), by = make("p", "quiet", `${s.by}, ${ago(new Date(s.closed ?? s.updated))}`);
+    const row = make("li"), words = make("div"), by = make("p", "quiet", `${s.byNick || s.by}, ${ago(new Date(s.closed ?? s.updated))}`);
     words.append(link(s.note, to.suggestion(s.id)), by);
     row.append(words, make("span", s.closed ? "quiet" : "", state(s)));
     list.append(row);
@@ -36,7 +36,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   if (error) return box.replaceChildren(make("p", "quiet", error));
 
   const by = make("p", "quiet");
-  by.append("By ", link(s.by, to.person(s.by)));
+  by.append("By ", link(s.byNick || s.by, to.person(s.by)));
   if (s.forkId) by.append(", from ", link("their fork", to.program(s.forkId)));
   by.append(`. ${s.closed ? state(s) : "Sent"} ${ago(new Date(s.closed ?? s.updated))}.`);
   const top = [make("h2", "suggestion-note", s.note), by];
@@ -45,7 +45,7 @@ export async function openSuggestion(box: HTMLElement, program: Program, n: stri
   const report = button(s.reported ? "Reported" : "Report", "btn-second", async () => {
     if (!document.getElementById("you")) return location.assign("/account");
     const { askReport } = await import("../comments/parts.tsx");
-    askReport("suggestion", s.by, async (reason, details) => {
+    askReport("suggestion", s.byNick || s.by, async (reason, details) => {
       const { error } = await api(at + "/report", { reason, details });
       problem.textContent = error;
       if (!error) { report.disabled = true; report.firstElementChild!.textContent = "Reported"; }

@@ -33,7 +33,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     if (typeof name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/.test(name)) return void res.status(400).json({ error: "Names are 2 to 30 letters, numbers, - and _." });
     if (typeof bio !== "string" || bio.length > 200) return void res.status(400).json({ error: "That bio is too long." });
     if (reserved.test(name) || await db.prepare("SELECT 1 FROM people WHERE name = ?").bind(name).first()) return void res.status(409).json({ error: "That name is taken." });
-    if (!await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(me).first()) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    if (!await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(me).first()) return void res.status(403).json({ error: "Pick a username first." });
     if ((await db.prepare("SELECT count(*) AS n FROM team_members WHERE person = ? AND role = 'leader'").bind(me).first<{ n: number }>())!.n >= 10) return void res.status(403).json({ error: "You can lead up to 10 teams." });
     try {
       await db.batch([
@@ -52,7 +52,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     if (!team) return void res.status(404).json({ error: "There's no team with that name." });
     const [info, members, programs, invited, invites, reported] = await Promise.all([
       db.prepare("SELECT name, bio, created FROM teams WHERE id = ?").bind(team.id).all(),
-      db.prepare(`SELECT o.name, m.role, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_members m JOIN people o ON o.id = m.person
+      db.prepare(`SELECT o.name, o.nick, m.role, (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img FROM team_members m JOIN people o ON o.id = m.person
         WHERE m.team = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'captain' THEN 1 ELSE 2 END, m.joined`).bind(team.id).all(),
       db.prepare(`SELECT ${card} FROM team_programs t JOIN programs p ON p.id = t.program WHERE t.team = ? ORDER BY t.added DESC`).bind(team.id).all(),
       db.prepare("SELECT 1 FROM team_invites WHERE team = ? AND person = ?").bind(team.id, team.me).all(),
@@ -89,7 +89,7 @@ export function teams(db: D1Database, userId: (req: Request) => Promise<string |
     const who = await db.prepare(`SELECT id, EXISTS (SELECT 1 FROM team_members WHERE team = ?2 AND person = people.id) AS already,
       EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) AS blocked FROM people WHERE name = ?1`)
       .bind(String(req.body?.name ?? ""), team.id, team.me).first<{ id: string; already: number; blocked: number }>();
-    if (!who) return void res.status(404).json({ error: "Nobody has that name." });
+    if (!who) return void res.status(404).json({ error: "Nobody has that username." });
     if (who.blocked) return void res.status(403).json({ error: "You can't invite them." });
     if (who.already) return void res.status(409).json({ error: "They're already on the team." });
     await db.prepare("INSERT INTO team_invites (team, person) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(team.id, who.id).run();

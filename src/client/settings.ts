@@ -1,10 +1,24 @@
 import { api } from "./account/account.ts";
 import { $, leave, show } from "./page.ts";
+import { profileOf } from "./people/bond.ts";
+
+// from the email about changing your username
+const token = new URLSearchParams(location.search).get("username");
+let problem = "";
+if (token) {
+  history.replaceState(null, "", location.pathname); // it's as good as a password, so don't leave it in the address
+  const { data, error } = await api("/username/confirm", { token });
+  if (!error) await leave(profileOf(data.name));
+  problem = error;
+}
 
 const [{ data: me }, { data: session }] = await Promise.all([api("/me"), api("/auth/get-session")]);
-if (!session?.user) await leave("/account?next=/settings");
+if (!session?.user) await leave(token ? "/account?error" : "/account?next=/settings");
 show(me.name ? me : { ...me, name: session.user.email, programs: [] });
 $("now").textContent = session.user.email;
+$("username").hidden = !me.name;
+$("username-now").textContent = "@" + me.name;
+$("username").querySelector("[role=alert]").textContent = problem;
 
 // each form shows its own error, or done words where the button was
 type Get = (key: string) => string;
@@ -22,6 +36,10 @@ const form = (id: string, send: (get: Get) => Promise<{ error?: string; done?: s
   if (done) { said.textContent = done; $(id).reset(); }
 };
 
+form("username", async get => {
+  const { error } = await api("/username", { name: get("name") });
+  return error ? { error } : { done: `Check ${session.user.email} to okay it.` };
+});
 form("email", async get => {
   const { error } = await api("/auth/change-email", { newEmail: get("email"), callbackURL: location.pathname });
   return error ? { error } : { done: `Check ${session.user.email} to okay it.` };

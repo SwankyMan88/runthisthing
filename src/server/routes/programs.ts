@@ -4,6 +4,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { json, Router, type Request } from "express";
 import { filesError, sameFiles } from "../../client/editor/files.ts";
 import { report } from "../things.ts";
+import { slug } from "../../address.ts";
 
 const biggest = 1_000_000;
 
@@ -12,8 +13,10 @@ const addFiles = "INSERT INTO files (program, path, text) SELECT ?1, key, value 
 
 /** The address of p's thumbnail, or nothing. It changes with each new one, so browsers can hold on to them */
 export const img = "coalesce('/api/programs/' || p.id || '/thumb?' || p.thumb, '') AS img";
+/** Who made p: their username, and the nickname people see */
+export const by = "(SELECT name FROM people WHERE id = p.owner) AS by, (SELECT nick FROM people WHERE id = p.owner) AS byNick";
 /** What a program card shows, for p */
-export const card = `p.id, p.name, p.updated, ${img}, (SELECT name FROM people WHERE id = p.owner) AS by,
+export const card = `p.id, p.name, p.updated, ${img}, ${by},
   (SELECT count(*) FROM likes WHERE program = p.id) AS likes,
   (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks,
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
@@ -48,10 +51,17 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   const canSave = (program: string, person?: string) => person && db.prepare("SELECT 1 FROM developers WHERE program = ? AND person = ?").bind(program, person).first();
 
+  // opening name.runthisthing.dev/program-name in its own tab ends up here
+  router.get("/at/:by/:slug", async (req, res) => {
+    const { results } = await db.prepare("SELECT id, name FROM programs WHERE owner = (SELECT id FROM people WHERE name = ?) ORDER BY created").bind(req.params.by).all<{ id: string; name: string }>();
+    const found = results.find(p => slug(p.name) === req.params.slug.normalize());
+    res.redirect(found ? "/program?" + found.id : "/");
+  });
+
   router.post("/", async (req, res) => {
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to save." });
-    if (!await named(person)) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
     const name = nameFrom(req.body);
     if (!name) return void res.status(400).json({ error: "Names are 1 to 100 letters." });
     const { files, error } = read(req.body?.files);
@@ -76,7 +86,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   });
 
   router.get("/invites", async (req, res) => {
-    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, o.name AS by FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
+    const { results } = await db.prepare(`SELECT p.id, p.name, i.created, ${img}, o.name AS by, o.nick AS byNick FROM invites i JOIN programs p ON p.id = i.program JOIN people o ON o.id = p.owner WHERE i.person = ? ORDER BY i.created DESC`)
       .bind(await userId(req) ?? "").all();
     res.json(results);
   });
@@ -84,8 +94,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id", async (req, res) => {
     const { id } = req.params;
     const program = await db.prepare(`
-      SELECT p.id, p.name, p.created, p.updated, p.owner, p.is_fork AS isFork, ${img}, o.name AS by,
-        (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy,
+      SELECT p.id, p.name, p.created, p.updated, p.owner, p.is_fork AS isFork, ${img}, o.name AS by, o.nick AS byNick, o.joined AS since,
+        (SELECT count(*) FROM programs WHERE forked_from = p.id) AS forks, f.id AS fromId, f.name AS fromName, fo.name AS fromBy, fo.nick AS fromNick,
         (SELECT count(*) FROM suggestions WHERE program = p.id AND closed IS NULL) AS suggestions,
         EXISTS (SELECT 1 FROM suggestions WHERE program = p.id) AS everSuggested,
         (SELECT note FROM suggestions WHERE fork = p.id AND closed IS NULL) AS suggested,
@@ -116,7 +126,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.put("/:id/like", async (req, res) => {
     const { id } = req.params, person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to give a thumbs-up." });
-    if (!await named(person)) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
     if (await canSave(id, person)) return void res.status(403).json({ error: "You can't give your own program a thumbs-up." });
     await db.prepare("INSERT INTO likes (program, person) SELECT id, ?2 FROM programs WHERE id = ?1 ON CONFLICT DO NOTHING").bind(id, person).run();
     res.json({});
@@ -140,7 +150,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const from = req.params.id;
     const person = await userId(req);
     if (!person) return void res.status(401).json({ error: "Sign in to fork." });
-    if (!await named(person)) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    if (!await named(person)) return void res.status(403).json({ error: "Pick a username first." });
     const { files, error } = req.body?.files ? read(req.body.files) : {};
     const base = files && req.body.base ? read(req.body.base) : {};
     if (error || base.error) return void res.status(400).json({ error: error ?? base.error });
@@ -196,7 +206,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
 
   router.get("/:id/suggestions", async (req, res) => {
     const { results } = await db.prepare(`
-      SELECT s.id, s.note, s.updated, s.closed, s.accepted, o.name AS by FROM suggestions s JOIN people o ON o.id = s.person
+      SELECT s.id, s.note, s.updated, s.closed, s.accepted, o.name AS by, o.nick AS byNick FROM suggestions s JOIN people o ON o.id = s.person
       WHERE s.program = ? ORDER BY s.closed IS NOT NULL, s.updated DESC LIMIT 500`).bind(req.params.id).all();
     res.json(results);
   });
@@ -204,7 +214,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id/suggestions/:n", async (req, res) => {
     const { id, n } = req.params;
     const found = await db.prepare(`
-      SELECT s.id, s.note, s.updated, s.closed, s.accepted, s.person, s.files, b.files AS base, o.name AS by, s.fork AS forkId
+      SELECT s.id, s.note, s.updated, s.closed, s.accepted, s.person, s.files, b.files AS base, o.name AS by, o.nick AS byNick, s.fork AS forkId
       FROM suggestions s JOIN people o ON o.id = s.person LEFT JOIN fork_bases b ON b.program = s.fork
       WHERE s.program = ? AND s.id = ?`).bind(id, n).first<{ person?: string; files: string; base: string; closed: number | null }>();
     if (!found) return void res.status(404).json({ error: "There's no suggestion here. It might have been taken back." });
@@ -229,7 +239,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
   router.get("/:id/developers", async (req, res) => {
     const me = await userId(req) ?? "";
     const [people, invited, you] = await Promise.all([
-      db.prepare("SELECT o.name, o.id = p.owner AS isOwner, d.updated FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ? ORDER BY d.updated DESC, o.name").bind(req.params.id).all(),
+      db.prepare("SELECT o.name, o.nick, o.id = p.owner AS isOwner, d.updated FROM developers d JOIN people o ON o.id = d.person JOIN programs p ON p.id = d.program WHERE d.program = ? ORDER BY d.updated DESC, o.name").bind(req.params.id).all(),
       db.prepare("SELECT o.name FROM invites i JOIN people o ON o.id = i.person JOIN programs p ON p.id = i.program WHERE p.id = ? AND p.owner = ? ORDER BY i.created").bind(req.params.id, me).all<{ name: string }>(),
       db.prepare("SELECT 1 FROM invites WHERE program = ? AND person = ?").bind(req.params.id, me).first(),
     ]);
@@ -245,7 +255,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       SELECT id, EXISTS (SELECT 1 FROM developers WHERE program = ?1 AND person = people.id) AS already, EXISTS (SELECT 1 FROM blocks WHERE person IN (?3, people.id) AND blocked IN (?3, people.id)) AS blocked,
         (SELECT count(*) FROM developers WHERE program = ?1) + (SELECT count(*) FROM invites WHERE program = ?1) AS total
       FROM people WHERE name = ?2`).bind(id, name, me).first<{ id: string; already: number; blocked: number; total: number }>();
-    if (!who) return void res.status(404).json({ error: "Nobody has that name." });
+    if (!who) return void res.status(404).json({ error: "Nobody has that username." });
     if (who.blocked) return void res.status(403).json({ error: "You can't invite them." });
     if (who.already) return void res.status(409).json({ error: "They're already a developer." });
     if (who.total >= 50) return void res.status(400).json({ error: "A program can have 50 developers." });

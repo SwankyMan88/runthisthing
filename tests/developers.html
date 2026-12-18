@@ -36,8 +36,8 @@
     const open = n => {
       const some = n === 1 ? [people[1]] : people;
       $("page").innerHTML = `
-        <p>Updated ${ago(some[0].date)} by <a href="/profile?${some[0].name}">${some[0].name}</a></p>
-        <ul class="people">${some.map(p => `<li><a class="btn" href="/profile?${p.name}"><span>
+        <p>Updated ${ago(some[0].date)} by <a href="/person?${some[0].name}">${some[0].name}</a></p>
+        <ul class="people">${some.map(p => `<li><a class="btn" href="/person?${p.name}"><span>
           <span class="avatar" aria-hidden="true">${p.name[0].toUpperCase()}</span>
           <span class="cut">${p.name}</span>${p.owner ? `<span class="quiet">Owner</span>` : ""}
           <span class="quiet">${p.date ? ago(p.date) : "No changes yet"}</span></span></a></li>`).join("")}</ul>`;

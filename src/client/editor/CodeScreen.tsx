@@ -3,7 +3,6 @@ import type { EditorView } from "@codemirror/view";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import * as icons from "../icons.ts";
 import { createRunner } from "../runner.ts";
-import { build } from "./build.ts";
 import { Editor, type States } from "./Editor.tsx";
 import "./editor.css";
 import { add, isFolder, isIn, move, movePath, nameOf, remove, type Files } from "./files.ts";
@@ -48,7 +47,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
   useEffect(() => {
     if (!shown) return;
     const r = runner.current = createRunner(box.current!, { pane: true, onStop: url => { still.current = url; setStopped(n => n + 1); } });
-    r.load({ ...build(name, files), thumb: still.current });
+    r.load({ name, by: saved?.by, owner: saved?.owner, files, thumb: still.current });
     if (runNext.current) r.run(false);
     runNext.current = false;
     return () => { r.destroy(); runner.current = null; };
@@ -56,7 +55,7 @@ export function CodeScreen({ name, start, saved }: { name: string; start: Files;
 
   useEffect(() => {
     const r = runner.current;
-    r?.load({ ...build(name, files), thumb: still.current });
+    r?.load({ name, by: saved?.by, owner: saved?.owner, files, thumb: still.current });
     if (!r?.running) return;
     const timer = setTimeout(() => r.running && r.run(false), 1000);
     return () => clearTimeout(timer);

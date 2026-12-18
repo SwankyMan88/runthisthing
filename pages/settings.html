@@ -14,6 +14,13 @@
   <dialog class="sidebar" id="side" aria-label="Menu" open></dialog>
   <main class="program settings">
     <div class="page-top"><h1>Settings</h1></div>
+    <form class="account" id="username" hidden>
+      <h2>Username</h2>
+      <p id="username-now"></p>
+      <label>New username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-second can-load"><span>Change username</span></button>
+    </form>
     <form class="account" id="email">
       <h2>Email</h2>
       <p id="now"></p>

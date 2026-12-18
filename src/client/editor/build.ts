@@ -1,12 +1,10 @@
-import type { Program } from "../runner.ts";
 import type { Files } from "./files.ts";
 
 const types = new Map([["js", "text/javascript"], ["mjs", "text/javascript"], ["css", "text/css"], ["json", "application/json"], ["html", "text/html"], ["svg", "image/svg+xml"]]);
 
-// TODO: goes away once programs run from runthisthing.dev with real files. Until then, files
-// linked from index.html are swapped for data: addresses. Imports between js files won't work
-export function build(name: string, files: Files): Program {
-  const names = new Map([["about:srcdoc", "index.html"]]);
+// One page with every file inside it, for browsers where runthisthing.dev can't hand out real files. Imports between js files don't work in it
+export function build(files: Files) {
+  const names = new Map<string, string>();
   const html = (files.get("index.html") ?? "<p>No index.html file.</p>")
     .replace(/\b(src|href)=(["'])(?:\.?\/)?([^"']+)\2/g, (all, attribute, quote, path) => {
       const text = files.get(path);
@@ -16,5 +14,5 @@ export function build(name: string, files: Files): Program {
       names.set(url, path);
       return `${attribute}=${quote}${url}${quote}`;
     });
-  return { name, html, names };
+  return { html, names };
 }

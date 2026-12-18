@@ -1,6 +1,6 @@
 // The Reports page, for moderators
 import { api } from "./account/account.ts";
-import { $, ago, esc, leave, show } from "./page.ts";
+import { $, personLink, ago, esc, leave, show } from "./page.ts";
 
 const { data: me } = await api("/me");
 if (!me.name) await leave("/account?next=/reports");
@@ -11,7 +11,7 @@ const { data, error } = await api("/reports");
 if (error) $("list").textContent = error;
 else if (!data.length) $("list").innerHTML = nothing;
 
-const person = (name: string) => `<a href="/me?${encodeURIComponent(name)}">${esc(name)}</a>`;
+const person = (name: string) => personLink(name); // usernames, since two people can have the same nickname
 const what = (r: any) => (({
   comment: () => `Comment by ${person(r.by ?? "")} on <a href="${r.onProgram ? `/program?${r.onProgram}&discussion` : "/"}#comment-${r.target}">${r.onProgram ? "a program" : "a post"}</a>`,
   post: () => `<a href="/#post-${r.target}">Post</a> by ${person(r.by)}`,
@@ -50,7 +50,7 @@ for (const r of Array.isArray(data) ? data : []) {
     <ul class="quiet">${r.said.map((s: any) => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>
     <div class="program-do">
       ${r.gone || r.deleted || r.kind === "site" ? "" : `<button class="btn btn-danger can-load" value="remove"><span>${removeWord[r.kind]}</span></button>`}
-      ${r.kind === "person" && !r.gone ? `<button class="btn btn-danger can-load" value="account"><span>Delete account</span></button><button class="btn btn-second can-load" value="name"><span>Reset name</span></button>` : ""}
+      ${r.kind === "person" && !r.gone ? `<button class="btn btn-danger can-load" value="account"><span>Delete account</span></button><button class="btn btn-second can-load" value="name"><span>Reset username</span></button>` : ""}
       ${r.kind === "site" || ((r.gone || r.deleted) && !r.by) ? "" : `<button class="btn btn-second can-load" value="suspend"><span>Suspend</span></button>`}
       <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted || r.kind === "site" ? "Close" : "Keep it"}</span></button>
     </div>
@@ -66,8 +66,8 @@ for (const r of Array.isArray(data) ? data : []) {
     const remove = ["account", "name"].includes(b.value) ? b.value : b.value === "remove", only = b.value === "suspend", form = $("sure").querySelector("form"), send: Record<string, unknown> = { remove };
     if (b.value !== "keep") {
       $("sure-text").textContent = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `Delete ${r.name}'s account and everything they made? You can't undo this.`
-        : remove === "name" ? `Give ${r.name} a random name?` : r.kind === "person" ? `Clear ${r.name}'s picture, banner and bio?` : `Delete this ${r.kind} for everyone? You can't undo this.`;
-      $("sure-do").textContent = only ? "Suspend" : remove === "account" ? "Delete account" : remove === "name" ? "Reset name" : removeWord[r.kind];
+        : remove === "name" ? `Give ${r.name} a random username?` : r.kind === "person" ? `Clear ${r.name}'s nickname, picture, banner and bio?` : `Delete this ${r.kind} for everyone? You can't undo this.`;
+      $("sure-do").textContent = only ? "Suspend" : remove === "account" ? "Delete account" : remove === "name" ? "Reset username" : removeWord[r.kind];
       form.reset();
       form.suspend.required = only;
       form.suspend.options[0].text = only ? "" : "No";

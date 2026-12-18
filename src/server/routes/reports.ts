@@ -27,7 +27,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     const name = (id: string) => `(SELECT name FROM people WHERE id = ${id})`;
     const { results } = await db.prepare(`
       SELECT r.kind, r.target, count(*) AS count, max(r.created) AS last, json_group_array(json_object('reason', r.reason, 'details', r.details)) AS said,
-        coalesce(c.text, w.text, o.bio, t.bio, s.note) AS text, coalesce(p.name, o.name, t.name) AS name,
+        coalesce(c.text, w.text, iif(o.nick = '', o.bio, trim(o.nick || char(10) || o.bio, char(10))), t.bio, s.note) AS text, coalesce(p.name, o.name, t.name) AS name,
         coalesce(${name("c.author")}, ${name("w.author")}, ${name("p.owner")}, ${name("s.person")}, ${name("(SELECT person FROM team_members WHERE team = t.id AND role = 'leader')")},
           ${name("(SELECT person FROM evidence WHERE kind = r.kind AND target = r.target ORDER BY id DESC LIMIT 1)")}) AS by,
         EXISTS (SELECT 1 FROM evidence WHERE kind = r.kind AND target = r.target) AS saved, s.program AS suggestedTo,
@@ -43,7 +43,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     res.json(results.map(r => ({ ...r, said: JSON.parse(r.said) })));
   });
 
-  // a request to let programs load from a site. Allowing it means adding it to spy.ts
+  // a request to let programs load from a site. Allowing it means adding it to sandbox/_headers
   router.post("/sites", async (req, res) => {
     const me = await userId(req), url = URL.parse(String(req.body?.url ?? ""));
     if (!me) return void res.status(401).json({ error: "Sign in to request it" });
@@ -55,7 +55,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
     res.json({});
   });
 
-  // remove: true removes it, "account" deletes the whole account, "name" gives them a random name. A profile only gets cleared.
+  // remove: true removes it, "account" deletes the whole account, "name" gives them a random username. A profile only gets cleared.
   // suspend: how many days, 0 is until someone lifts it. copy: save a locked copy first
   router.post("/reports/:kind/:target", async (req, res) => {
     const me = await moderator(req), { kind, target } = req.params, { remove = false, suspend, copy } = req.body ?? {}, thing = things[kind], now = Date.now();
@@ -79,13 +79,14 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         db.prepare("DELETE FROM comments WHERE id = ? AND deleted = 1 AND NOT EXISTS (SELECT 1 FROM comments r WHERE r.parent = comments.id)").bind(parent), // the gap above it
       ],
       person: [remove === "account" ? db.prepare(`DELETE FROM "user" WHERE id = ? AND id NOT IN (SELECT person FROM moderators)`).bind(target) // under 13, everything goes
-        : remove === "name" ? db.prepare("UPDATE people SET name = 'user-' || lower(hex(randomblob(4))) WHERE id = ?").bind(target)
-        : db.prepare("UPDATE people SET bio = '', picture = NULL, banner = NULL WHERE id = ?").bind(target)],
+        : remove === "name" ? db.prepare("UPDATE people SET name = 'user-' || lower(hex(randomblob(4))), nick = '' WHERE id = ?").bind(target)
+        : db.prepare("UPDATE people SET nick = '', bio = '', picture = NULL, banner = NULL WHERE id = ?").bind(target)],
     };
     const until = suspend ? now + suspend * day : null;
     const lock = suspend !== undefined && who && !await db.prepare("SELECT 1 FROM moderators WHERE person = ?").bind(who).first();
     await db.batch([
       ...remove && remove !== "account" && found ? [tell(remove === "name" ? "name" : kind, found.what)] : [],
+      ...remove === "name" ? [db.prepare("DELETE FROM verification WHERE identifier = 'username:' || ?").bind(target)] : [], // or an old link could bring one back
       ...lock ? [
         db.prepare("INSERT INTO suspensions (person, until, by, created) SELECT id, ?, ?, ? FROM people WHERE id = ? ON CONFLICT DO UPDATE SET until = excluded.until, by = excluded.by, created = excluded.created").bind(until, me, now, who),
         tell("suspended", until ? String(until) : null),

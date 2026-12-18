@@ -3,14 +3,14 @@ import { useEffect, useReducer, useRef, useState, type MouseEvent } from "react"
 import { createRoot } from "react-dom/client";
 import { api } from "../account/account.ts";
 import { ago } from "../ago.ts";
-import { Avatar, Card, Picture, type Program } from "../Card.tsx";
+import { Avatar, Card, PersonLink, Picture, type Program } from "../Card.tsx";
 import { CommentBox } from "../comments/CommentBox.tsx";
 import { Discussion, loadComments, tell, type Comment } from "../comments/Discussion.tsx";
 import { Ask, Text, Votes } from "../comments/parts.tsx";
 import { Icon } from "../editor/Icon.tsx";
 import * as icons from "../icons.ts";
 import { Menu, type Item as MenuItem } from "../Menu.tsx";
-import { best, followItems, profileOf, status, strangers, type Bond } from "../people/bond.ts";
+import { best, followItems, status, strangers, type Bond } from "../people/bond.ts";
 import { feed, type Item } from "./feed.ts";
 
 export type Post = Item & {
@@ -27,7 +27,7 @@ export type Post = Item & {
   hidden?: "hid" | "reported";
   answer?: (yes: boolean) => Promise<string>;
 };
-type Props = { user?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
+type Props = { user?: string; nick?: string; img?: string; bonds: Record<string, Bond>; programs: Program[]; start: Post[]; saves?: boolean; follow?: (name: string, b: Bond) => Promise<string> };
 type Change = (id: string, to: Partial<Post>) => Promise<string>;
 
 const step = 15;
@@ -36,14 +36,14 @@ export async function loadPosts(): Promise<{ posts: Post[]; error: string }> {
   const [, kind, id] = /^#(post|comment)-(\d+)$/.exec(location.hash) ?? [];
   const { data, error } = await api("/posts" + (kind ? `?${kind}=${id}` : ""));
   return { error, posts: error ? [] : data.map((p: any) => ({
-    id: String(p.id), by: p.by, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text,
+    id: String(p.id), by: p.by, byNick: p.byNick, img: p.img, at: new Date(p.created), edited: p.edited ? new Date(p.edited) : undefined, text: p.text,
     up: p.up, down: p.down, bond: { you: p.you, them: p.them }, vote: p.vote ?? undefined, muted: !!p.muted, count: p.count, from: p.fromSite ? "site" : undefined, linked: p.linked ? location.hash : undefined,
-    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, img: p.programImg, url: "/program?" + p.program } : undefined,
+    program: p.program ? { id: p.program, name: p.programName, by: p.programBy, byNick: p.programNick, img: p.programImg, url: "/program?" + p.program } : undefined,
   })) };
 }
 
 // Without saves it only changes this page
-export function News({ user, img, bonds: old, programs, start, saves, follow }: Props) {
+export function News({ user, nick, img, bonds: old, programs, start, saves, follow }: Props) {
   const following = Object.keys(old).filter(n => old[n]!.you);
   // only sorted once, so posts don't jump around when you follow someone
   const [all, setAll] = useState(() => feed(start, following, user, following.filter(n => best(old[n]!))));
@@ -83,7 +83,7 @@ export function News({ user, img, bonds: old, programs, start, saves, follow }: 
   const send = async (text: string) => {
     const { data, error } = await save("", { text, program: program?.id }, "POST");
     if (error) return error;
-    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, img, at: new Date(data.created ?? Date.now()), text, program, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
+    setAll(old => [{ id: String(data.id ?? crypto.randomUUID()), by: user!, byNick: nick, img, at: new Date(data.created ?? Date.now()), text, program, up: 0, down: 0, count: 0, comments: saves ? undefined : [] }, ...old]);
     setPicked("");
     return "";
   };
@@ -115,7 +115,7 @@ export function News({ user, img, bonds: old, programs, start, saves, follow }: 
 
       {all.slice(0, max).map(p => p.did
         ? <Activity key={p.id} {...p} gone={() => setAll(old => old.filter(o => o.id !== p.id))} />
-        : <One key={p.id} post={p} hash={hash} user={user} img={img} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={async b => {
+        : <One key={p.id} post={p} hash={hash} user={user} nick={nick} img={img} saves={saves} bond={bonds[p.by] ?? strangers} change={to => change(p.id, to)} setBond={async b => {
             const before = bonds[p.by] ?? strangers;
             setBonds(all => ({ ...all, [p.by]: b }));
             const error = await follow?.(p.by, b);
@@ -125,7 +125,7 @@ export function News({ user, img, bonds: old, programs, start, saves, follow }: 
 
       {asking && (
         <Ask
-          what={asking.what} thing="post" by={asking.post.by} onClose={() => setAsking(undefined)}
+          what={asking.what} thing="post" by={asking.post.byNick || asking.post.by} onClose={() => setAsking(undefined)}
           onDelete={() => remove(asking.post)} onReport={(reason, details) => report(asking.post, reason, details)}
         />
       )}
@@ -137,11 +137,11 @@ const isAt = (p: Post, hash: string) => hash === "#post-" + p.id || hash !== "" 
 
 const When = ({ at }: { at: Date }) => <time dateTime={at.toISOString()} title={at.toLocaleString()}>{ago(at)}</time>;
 
-const Activity = ({ by, did, program, where, text, at, answer, gone }: Post & { gone: () => void }) => (
+const Activity = ({ by, byNick, did, program, where, text, at, answer, gone }: Post & { gone: () => void }) => (
   <div className="comment activity">
-    <Avatar name={by} />
+    <Avatar name={byNick || by} />
     <div className="comment-body">
-      <a href={profileOf(by)}>{by}</a> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
+      <PersonLink name={by} nick={byNick} /> {did} {where && <a className="where" href={where.url}>{where.name}</a>}{program && <a href={program.url}><Picture img={program.img} kind="tiny-thumb" />{program.name}</a>} <span className="quiet"><When at={at} /></span>
       {text && <Text text={text} />}
       {answer && <Answer answer={answer} gone={gone} />}
     </div>
@@ -171,6 +171,7 @@ type OneProps = {
   post: Post;
   hash: string;
   user?: string;
+  nick?: string;
   img?: string;
   saves?: boolean;
   bond: Bond;
@@ -179,7 +180,7 @@ type OneProps = {
   ask: (what: "delete" | "report") => void;
 };
 
-function One({ post: p, hash, user, img, saves, bond, change: send, setBond, ask }: OneProps) {
+function One({ post: p, hash, user, nick, img, saves, bond, change: send, setBond, ask }: OneProps) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(p.count ?? p.comments?.filter(c => !c.deleted).length);
   const [comments, setComments] = useState(p.comments);
@@ -200,7 +201,7 @@ function One({ post: p, hash, user, img, saves, bond, change: send, setBond, ask
   };
   const saveTo = saves ? `/posts/${p.id}/comments` : undefined;
   const target = hash === "#post-" + p.id;
-  const mine = p.by === user;
+  const mine = p.by === user, shown = p.byNick || p.by;
 
   useEffect(() => {
     if (target) box.current?.scrollIntoView({ block: "center" });
@@ -240,11 +241,11 @@ function One({ post: p, hash, user, img, saves, bond, change: send, setBond, ask
 
   const known = p.from || mine || !user ? "" : status(bond);
   return (
-    <article ref={box} id={"post-" + p.id} className={"comment" + (target ? " is-target" : "")} aria-label={"Post by " + p.by}>
-      <Avatar name={p.by} img={p.img} />
+    <article ref={box} id={"post-" + p.id} className={"comment" + (target ? " is-target" : "")} aria-label={"Post by " + shown}>
+      <Avatar name={shown} img={p.img} />
       <div className="comment-body">
         <div className="comment-top">
-          <a className="cut" href={profileOf(p.by)}>{p.by}</a>
+          <PersonLink name={p.by} nick={p.byNick} className="cut" />
           {p.from && <span className="badge">{p.from === "site" ? "Official" : "Team"}</span>}
           <span className="quiet">
             <When at={p.at} />
@@ -252,7 +253,7 @@ function One({ post: p, hash, user, img, saves, bond, change: send, setBond, ask
             {known && " · " + known}
             {p.muted && " · Muted"}
           </span>
-          <button className="btn btn-icon" aria-label={"Options for this post by " + p.by} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
+          <button className="btn btn-icon" aria-label={"Options for this post by " + shown} aria-haspopup="menu" onClick={showMenu}><Icon svg={icons.dots} /></button>
         </div>
         {p.program && <Card {...p.program} kind="post-card" />}
         {editing
@@ -271,7 +272,7 @@ function One({ post: p, hash, user, img, saves, bond, change: send, setBond, ask
         {opened.current && (
           <div className="thread" hidden={!open}>
             {error && <p className="quiet">{error}</p>}
-            {comments && <Discussion user={user} img={img} owner={p.by} ownerIs="Author" developers={[]} start={comments} onCount={setCount} saveTo={saveTo} />}
+            {comments && <Discussion user={user} nick={nick} img={img} owner={p.by} ownerIs="Author" developers={[]} start={comments} onCount={setCount} saveTo={saveTo} />}
           </div>
         )}
       </div>

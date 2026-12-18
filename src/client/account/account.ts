@@ -7,7 +7,7 @@ export async function api(path: string, body?: object, method = body ? "POST" : 
     const res = await fetch("/api" + path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json" } });
     const data = await res.json().catch(() => ({}));
     if (res.ok) return { data, code: "", error: "" };
-    const error = res.status === 429 ? "Too many tries. Wait a minute, then try again." : data.error ?? data.message ?? "Something broke on our end. Try again.";
+    const error = res.status === 429 && !data.error ? "Too many tries. Wait a minute, then try again." : data.error ?? data.message ?? "Something broke on our end. Try again.";
     return { data, code: data.code as string, error: error as string };
   } catch {
     return { data: {} as any, code: "", error: "Can't reach the site. Check your internet." };
@@ -129,12 +129,12 @@ export function openAccount(box: HTMLElement, { here, done }: { here: string; do
   });
 
   const pickName = () => show({
-    title: "Pick a name",
-    inside: field("Name", 'name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*" title="Letters, numbers, - and _" autocomplete="off" autocapitalize="none" spellcheck="false"')
-      + `<p class="quiet">Don't use your real name.</p>`,
+    title: "Pick a username",
+    inside: field("Username", 'name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false"')
+      + `<label>Nickname (optional) <input name="nick" maxlength="30" autocomplete="off"></label><p class="quiet">Don't use your real name.</p>`,
     button: "Done",
     async send(get) {
-      const { error } = await api("/me", { name: get("name") }, "PUT");
+      const { error } = await api("/me", { name: get("name"), nick: get("nick") }, "PUT");
       return error || next();
     },
   });

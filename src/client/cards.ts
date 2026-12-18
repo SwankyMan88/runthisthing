@@ -1,15 +1,15 @@
 // Grids of program cards, for the pages that aren't React
-import { esc, pick, short } from "./page.ts";
+import { esc, personLink, pick, short } from "./page.ts";
 
-export type Card = [name: string, by: string, likes: number, forks: number, developers: number, img?: string, id?: string];
+export type Card = [name: string, by: string, likes: number, forks: number, developers: number, img?: string, id?: string, nick?: string];
 type Got = { programs: Card[]; more: boolean };
 
 const count = (icon: string, n: number, word: string) => `<span title="${n} ${word}"><svg role="img" aria-label="${word}"><use href="#${icon}"/></svg>${short.format(n)}</span>`;
-export const card = ([name, by, likes, forks, devs, img, id]: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
+export const card = ([name, by, likes, forks, devs, img, id, nick]: Card, state = "normal") => `<article class="card is-${state}" ${/disabled|loading/.test(state) ? "inert" : ""}>
   ${img ? `<img class="card-thumb" src="${img}" alt="">` : `<div class="card-thumb card-empty"><svg aria-hidden="true"><use href="#player-play"/></svg></div>`}
   <div class="card-info">
     <a class="card-name" href="/program?${id}" title="${esc(name)}">${esc(name)}</a>
-    <a class="card-by" href="/me?${by}">${by}</a>
+    ${personLink(by, nick, "card-by")}
     <div class="card-counts">${count("thumb-up", likes, "likes")}${count("git-fork", forks, "forks")}${count("users", devs, "developers")}</div>
   </div>
 </article>`;
@@ -45,4 +45,4 @@ export const cardGrid = (row: HTMLElement, box: HTMLElement, sorts: string[], lo
   return start(sorts[0]!);
 };
 export const sortHere = (all: Card[], sorts: Record<string, (a: Card, b: Card) => number>, step: number) => (by: string, page: number) => ({ programs: all.toSorted(sorts[by]).slice(page * step, (page + 1) * step), more: all.length > (page + 1) * step });
-export const toCard = (p: any): Card => [p.name, p.by, p.likes, p.forks, p.developers, p.img, p.id];
+export const toCard = (p: any): Card => [p.name, p.by, p.likes, p.forks, p.developers, p.img, p.id, p.byNick];

@@ -15,7 +15,7 @@ export const things: Record<string, { table: string; where: string; who: string;
     copy: `json_object('name', x.name, 'files', json((SELECT json_group_object(path, text) FROM files WHERE program = x.id)), 'jpeg', ${jpeg("x.id")})`,
     yours: "EXISTS (SELECT 1 FROM developers WHERE program = x.id AND person = ?2)",
   },
-  person: { table: "people", where: "x.id = ?1", who: "x.id", what: "NULL", copy: `json_object('name', x.name, 'bio', x.bio, 'picture', ${jpeg("x.picture")}, 'banner', ${jpeg("x.banner")})` },
+  person: { table: "people", where: "x.id = ?1", who: "x.id", what: "NULL", copy: `json_object('name', x.name, 'nick', x.nick, 'bio', x.bio, 'picture', ${jpeg("x.picture")}, 'banner', ${jpeg("x.banner")})` },
   team: { table: "teams", where: number, who: "(SELECT person FROM team_members WHERE team = x.id AND role = 'leader')", what: "x.name", copy: "json_object('name', x.name, 'bio', x.bio)" },
   suggestion: { table: "suggestions", where: number, who: "x.person", what: "substr(x.note, 1, 140)", copy: "json_object('note', x.note, 'files', json(nullif(x.files, '')))" },
 };

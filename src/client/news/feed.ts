@@ -3,6 +3,7 @@ import { score, type Scored } from "../comments/score.ts";
 
 export type Item = Scored & {
   by: string;
+  byNick?: string;
   at: Date;
   from?: "site" | "team";
   did?: string;

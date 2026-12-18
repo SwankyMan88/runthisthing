@@ -1,12 +1,7 @@
-// What programs can load: places that host files for everyone, so nobody can use one to track players.
-// People can request more. When you add one, add it to the Privacy Policy too
-const cdns = "data: blob: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://ga.jspm.io https://code.jquery.com https://ajax.googleapis.com https://raw.githubusercontent.com https://cdn.kastatic.org https://www.kasandbox.org";
-const rules = `default-src ${cdns}; script-src 'unsafe-inline' 'unsafe-eval' ${cdns}; style-src 'unsafe-inline' ${cdns} https://fonts.googleapis.com; font-src ${cdns} https://fonts.gstatic.com; webrtc 'block'; upgrade-insecure-requests`;
-
-// Runs inside every program. Sends us its console, its size if it's only a canvas, and a picture when we ask
-// ponytail: video calls ignore the rules above and give away your IP address, so they're gone. A page inside the
+// Runs inside every program. Sends RunThisThing its console, its size if it's only a canvas, and a picture when asked
+// ponytail: video calls ignore the rules in _headers and give away your IP address, so they're gone. A page inside the
 // program can still get them back, until browsers support webrtc 'block'
-const code = `(() => {
+const spy = () => {
   delete window.RTCPeerConnection;
   delete window.webkitRTCPeerConnection;
   const send = data => parent.postMessage(data, "*");
@@ -100,8 +95,8 @@ const code = `(() => {
     look();
     new MutationObserver(look).observe(document.body, { childList: true });
   });
-})()`;
+};
 
 // one line so line numbers in errors stay right, and after the doctype so it still counts
-const tag = `<meta http-equiv="Content-Security-Policy" content="${rules}"><script>${code.replace(/\n\s*/g, " ")}</script>`;
-export const withSpy = (html: string) => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found + tag);
+const tag = `<script>(${String(spy).replace(/\r?\n\s*/g, " ")})()</script>`;
+const withSpy = html => html.replace(/^(\s*<!doctype[^>]*>)?/i, found => found + tag);

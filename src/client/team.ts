@@ -1,7 +1,7 @@
 // One team, with ?name
 import { api } from "./account/account.ts";
 import { card, toCard } from "./cards.ts";
-import { $, esc, icon, leave, show } from "./page.ts";
+import { $, avatar, esc, icon, leave, personLink, show } from "./page.ts";
 
 const name = decodeURIComponent(location.search.slice(1));
 if (!name) await leave("/teams");
@@ -49,8 +49,8 @@ if ($("leave")) $("leave").onclick = async () => await sure(`Leave ${t.name}? Yo
 if ($("delete")) $("delete").onclick = async () => await sure(`Delete ${t.name}? You can't undo this.`, "Delete") && await go("", {}, "DELETE") && (location.href = "/teams");
 if ($("edit")) $("edit").onclick = () => { const bio = prompt("Bio", t.bio); if (bio !== null) go("", { bio }, "PATCH"); }; // TODO: a real edit box
 
-$("members").innerHTML = t.members.map((m: any) => `<li>${m.img ? `<img class="avatar" src="${m.img}" alt="">` : `<span class="avatar" aria-hidden="true">${esc(m.name[0].toUpperCase())}</span>`}
-  <div><a href="/me?${encodeURIComponent(m.name)}">${esc(m.name)}</a> ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
+$("members").innerHTML = t.members.map((m: any) => `<li>${avatar(m.nick || m.name, m.img)}
+  <div>${personLink(m.name, m.nick)} ${roles[m.role] ? `<span class="badge">${roles[m.role]}</span>` : ""}</div>
   ${rank === 3 && m.role !== "leader" ? `<button class="btn btn-second" data-role="${m.role === "captain" ? "member" : "captain"}" data-who="${esc(m.name)}"><span>${m.role === "captain" ? "Make member" : "Make captain"}</span></button>` : ""}
   ${rank >= 2 && rank > ranks[m.role]! ? `<button class="btn btn-second" data-remove="${esc(m.name)}"><span>Remove</span></button>` : ""}</li>`).join("");
 $("members").onclick = async (e: MouseEvent) => {
@@ -61,8 +61,8 @@ $("members").onclick = async (e: MouseEvent) => {
 
 $("invite").hidden = rank < 2;
 $("invite").onsubmit = (e: SubmitEvent) => { e.preventDefault(); go("/invites", { name: $("invite").name.value.trim() }); };
-$("invites").innerHTML = t.invites.map((n: string) => `<li><span class="avatar" aria-hidden="true">${esc(n[0]!.toUpperCase())}</span>
-  <div><a href="/me?${encodeURIComponent(n)}">${esc(n)}</a> <span class="quiet">Invited</span></div>
+$("invites").innerHTML = t.invites.map((n: string) => `<li>${avatar(n)}
+  <div>${personLink(n)} <span class="quiet">Invited</span></div>
   <button class="btn btn-second" data-cancel="${esc(n)}"><span>Cancel</span></button></li>`).join("");
 $("invites").onclick = (e: MouseEvent) => { const n = (e.target as Element).closest<HTMLElement>(".btn")?.dataset.cancel; if (n) go(`/invites/${encodeURIComponent(n)}`, {}, "DELETE"); };
 

@@ -6,6 +6,8 @@ import { sameFiles, type Files } from "./files.ts";
 
 export type Saved = {
   id?: string;
+  by?: string;
+  owner?: number;
   updated: number;
   thumb?: string;
   files: Files;

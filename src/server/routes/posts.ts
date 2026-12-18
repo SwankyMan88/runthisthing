@@ -12,9 +12,9 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
   // the newest 300, plus the last month from you and people you follow. TODO: pick them better once there are that many
   router.get("/", async (req, res) => {
     const { results } = await db.prepare(`
-      SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
+      SELECT w.id, w.text, w.created, w.edited, w.from_site AS fromSite, o.name AS by, o.nick AS byNick, w.id = (SELECT post FROM comments WHERE id = ?3) AS linked,
         (SELECT ${img} FROM programs p WHERE p.id = o.picture) AS img,
-        p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, (SELECT name FROM people WHERE id = p.owner) AS programBy,
+        p.id AS program, p.name AS programName, ${img.replace("AS img", "AS programImg")}, (SELECT name FROM people WHERE id = p.owner) AS programBy, (SELECT nick FROM people WHERE id = p.owner) AS programNick,
         (SELECT count(*) FROM comments WHERE post = w.id AND deleted = 0) AS count,
         (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = 1 AND person <> ?1) AS up,
         (SELECT count(*) FROM post_votes WHERE post = w.id AND vote = -1 AND person <> ?1) AS down,
@@ -38,7 +38,7 @@ export function posts(db: D1Database, userId: (req: Request) => Promise<string |
     const text = textFrom(req.body?.text), program = typeof req.body?.program === "string" ? req.body.program : null, now = Date.now();
     if (!text) return void res.status(400).json({ error: badText("Posts") });
     const who = await db.prepare("SELECT (SELECT count(*) FROM posts WHERE author = people.id AND created > ?2) AS lately FROM people WHERE id = ?1").bind(person, now - 60000).first<{ lately: number }>();
-    if (!who) return void res.status(403).json({ error: "Pick a name for yourself first." });
+    if (!who) return void res.status(403).json({ error: "Pick a username first." });
     if (who.lately >= 3) return void res.status(429).json({ error: "Too many posts. Wait a minute, then try again." });
     const made = await db.prepare(`INSERT INTO posts (author, program, text, created) SELECT ?1, ?2, ?3, ?4
       WHERE ?2 IS NULL OR EXISTS (SELECT 1 FROM developers WHERE program = ?2 AND person = ?1) RETURNING id, created`).bind(person, program, text, now).first();
