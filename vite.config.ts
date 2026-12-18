@@ -7,8 +7,8 @@ const names: Plugin = {
   name: "names",
   configureServer: server => void server.middlewares.use((req, _res, next) => {
     const [, name, query = ""] = /^\/([a-z]+)(\?.*)?$/.exec(req.url ?? "") ?? [];
-    const folder = name && ["pages", "tests"].find(f => existsSync(`${f}/${name}.html`));
-    if (folder) req.url = `/${folder}/${name}.html${query}`;
+    const page = req.url === "/" ? "news" : name, folder = page && ["pages", "tests"].find(f => existsSync(`${f}/${page}.html`));
+    if (folder) req.url = `/${folder}/${page}.html${query}`;
     next();
   }),
 };
@@ -20,5 +20,5 @@ export default defineConfig(({ command }) => command === "build" ? {
   build: { outDir: "../dist", emptyOutDir: true, rolldownOptions: { input: readdirSync("pages").map(f => "pages/" + f) } },
 } : {
   plugins: [react(), names],
-  server: { open: "/code", proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too
+  server: { open: true, proxy: { "/api": "http://localhost:8787" } }, // needs npm run server too
 });
