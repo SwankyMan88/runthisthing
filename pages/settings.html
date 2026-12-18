@@ -21,6 +21,14 @@
       <p class="account-error" role="alert"></p>
       <button class="btn btn-second can-load"><span>Change username</span></button>
     </form>
+    <form class="account" id="request" hidden>
+      <h2>Request a username</h2>
+      <p id="request-now"></p>
+      <label>Username <input name="name" minlength="2" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[A-Za-z0-9]" title="Letters, numbers, - and _, starting and ending with a letter or number" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <label>Why do you want it? <textarea name="why" rows="3" maxlength="500" required></textarea></label>
+      <p class="account-error" role="alert"></p>
+      <button class="btn btn-second can-load"><span>Request</span></button>
+    </form>
     <form class="account" id="email">
       <h2>Email</h2>
       <p id="now"></p>

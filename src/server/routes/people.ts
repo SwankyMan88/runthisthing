@@ -29,8 +29,9 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
     const person = id && await db.prepare(`SELECT name, nick, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
-      iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL)), 0) AS reports FROM people WHERE id = ?`).bind(id).first();
-    if (id) await db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND coalesce(active, 0) < ?2 - 86400000`).bind(id, Date.now()).run();
+      iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL))
+        + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?`).bind(id).first();
+    if (id) await db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND (coalesce(active, 0) < ?2 - 86400000 OR active < (SELECT max(approved) FROM username_requests WHERE owner = ?1 AND closed IS NULL))`).bind(id, Date.now()).run();
     if (!person) return void res.json({ signedIn: !!id });
     const { results: programs } = await db.prepare(`SELECT p.id, p.name, ${img}, ${by} FROM programs p WHERE p.id IN (SELECT program FROM developers WHERE person = ?) ORDER BY p.updated DESC`).bind(id).all();
     res.json({ signedIn: true, ...person, programs, unread: await unread(db, id) });

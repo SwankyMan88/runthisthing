@@ -6,7 +6,7 @@ import { test } from "node:test";
 import express from "express";
 import { filesError, sameFiles } from "../src/client/editor/files.ts";
 import { merge } from "../src/client/program/merge.ts";
-import { alertModerators, cleanUp } from "../src/server/chores.ts";
+import { alertModerators, cleanUp, giveUsernames } from "../src/server/chores.ts";
 import { comments } from "../src/server/routes/comments.ts";
 import { people } from "../src/server/routes/people.ts";
 import { posts } from "../src/server/routes/posts.ts";
@@ -14,6 +14,7 @@ import { programs } from "../src/server/routes/programs.ts";
 import { reports, suspended } from "../src/server/routes/reports.ts";
 import { notifications } from "../src/server/routes/notifications.ts";
 import { teams } from "../src/server/routes/teams.ts";
+import { usernames } from "../src/server/routes/usernames.ts";
 
 const folder = new URL("../migrations/", import.meta.url);
 
@@ -39,8 +40,9 @@ async function start() {
   for (const file of readdirSync(folder).sort()) db.exec(readFileSync(new URL(file, folder), "utf8"));
   db.exec("INSERT INTO people (id, name) VALUES ('a', 'orbitkid'), ('b', 'mossy'), ('c', 'newperson')");
   const mail: { to: string; token: string }[] = [];
+  const setup = { site: "http://x", send: async (to: string, email: { url: string }) => { if (to === "broken@x") throw new Error("no mail"); mail.push({ to, token: email.url.split("=")[1]! }); } };
   const who = async (req: express.Request) => req.get("who") || undefined;
-  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, { site: "http://x", send: async (to, email) => { mail.push({ to, token: email.url.split("=")[1]! }); } }), reports(fakeD1(db), who), notifications(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
+  const server = express().use(express.json({ limit: "3mb" }), suspended(fakeD1(db), who)).use("/posts", posts(fakeD1(db), who), comments(fakeD1(db), who, "post")).use( people(fakeD1(db), who, setup), usernames(fakeD1(db), who, setup), reports(fakeD1(db), who), notifications(fakeD1(db), who), teams(fakeD1(db), who), programs(fakeD1(db), who), comments(fakeD1(db), who, "program")).listen(0);
   const call = async (method: string, path: string, who = "", body?: object) => {
     const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { method, headers: { who, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
     return { status: res.status, data: await res.json() as any };
@@ -723,6 +725,67 @@ test("nicknames, and changing your username by email", async () => {
   await ask("a", "late");
   db.exec("UPDATE verification SET expiresAt = '2020-01-01T00:00:00.000Z'");
   assert.equal((await confirm(mail.at(-1)!.token)).status, 403);
+  close();
+});
+
+test("asking for an unused username", async () => {
+  const { call, db, mail, close } = await start();
+  const day = 86400000, d1 = fakeD1(db), name = (id: string) => db.prepare("SELECT name FROM people WHERE id = ?").get(id)!.name;
+  db.exec(`INSERT INTO people (id, name) VALUES ('m', 'mod-1'), ('n', 'mod-2'), ('o', 'mod-3'); INSERT INTO moderators (person) VALUES ('m'), ('n'), ('o');
+    INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt, active) VALUES ('a', '', 'a@x', 1, 0, 0, 5), ('b', '', 'b@x', 1, 0, 0, 5), ('m', '', 'm@x', 1, 0, 0, 5), ('o', '', 'o@x', 1, 0, 0, 5)`);
+  const ask = async (who: string, name: string, why = "please") => (await call("POST", "/usernames", who, { name, why })).status;
+  const vote = async (who: string, id: number, yes: unknown) => (await call("POST", `/usernames/${id}/vote`, who, { yes })).status;
+  const list = async (who: string) => (await call("GET", "/usernames", who)).data;
+  const told = async (who: string) => (await call("GET", "/notifications", who)).data.map((n: any) => n.removedKind);
+  assert.deepEqual([await ask("", "mossy"), await ask("a", "nobody"), await ask("a", "orbitkid"), await ask("a", "mossy", " "), await ask("nameless", "mossy")], [401, 404, 400, 400, 403]);
+  assert.deepEqual([await ask("a", "MOSSY"), await ask("a", "newperson"), (await call("GET", "/usernames/mine", "a")).data.name], [201, 409, "mossy"]);
+
+  // one yes isn't enough, voting twice doesn't count twice, and you can change your mind
+  assert.deepEqual([(await call("GET", "/usernames", "a")).status, (await list("m")).length, (await call("GET", "/me", "m")).data.reports], [403, 1, 1]);
+  assert.deepEqual([await vote("a", 1, true), await vote("m", 1, "yes"), await vote("m", 1, true), await vote("m", 1, true), await vote("n", 1, false)], [403, 400, 200, 200, 200]);
+  assert.deepEqual([(await list("m"))[0].ready, (await list("m"))[0].votes.length, (await call("GET", "/me", "m")).data.reports, mail.length], [null, 2, 0, 0]);
+  db.exec("DELETE FROM moderators WHERE person = 'm'");
+  await vote("n", 1, true);
+  assert.equal((await list("n"))[0].ready, null); // m isn't a moderator anymore
+  db.exec("INSERT INTO moderators (person) VALUES ('m')");
+  await vote("o", 1, true);
+  assert.ok((await list("n"))[0].ready > Date.now() + 29 * day);
+  assert.deepEqual([mail.map(m => m.to), await vote("n", 1, false)], [["b@x"], 403]);
+
+  // nothing for 30 days, then it changes hands
+  await giveUsernames(d1, Date.now() + 29 * day);
+  assert.equal(name("a"), "orbitkid");
+  await giveUsernames(d1, Date.now() + 31 * day);
+  assert.equal(name("a"), "mossy");
+  assert.match(String(name("b")), /^user-[0-9a-f]{8}$/);
+  assert.deepEqual([await told("a"), await told("b"), (await list("m")).length], [["got-name"], ["lost-name"], 0]);
+
+  // the owner coming back keeps it, even on the same day
+  db.exec(`UPDATE "user" SET active = ${Date.now() - 5000} WHERE id = 'a'`);
+  assert.equal(await ask("b", "mossy"), 201);
+  await vote("m", 2, true); await vote("n", 2, true);
+  await new Promise(r => setTimeout(r, 2));
+  await call("GET", "/me", "a");
+  await giveUsernames(d1, Date.now() + 31 * day);
+  assert.deepEqual([name("a"), (await told("b"))[0]], ["mossy", "no-name"]);
+
+  // two noes, and no mail means no approval
+  await ask("b", "mossy"); await vote("m", 3, false); await vote("n", 3, false);
+  assert.deepEqual([(await call("GET", "/usernames/mine", "b")).data, (await told("b")).length], [{}, 3]);
+  db.exec(`UPDATE "user" SET email = 'broken@x' WHERE id = 'a'`);
+  await ask("b", "mossy"); await vote("m", 4, true);
+  assert.deepEqual([await vote("n", 4, true).catch(() => 500), (await list("o"))[0].ready, (await list("o"))[0].votes.length], [500, null, 1]);
+  assert.equal((await call("DELETE", "/usernames/mine", "b")).status, 200);
+  assert.equal(await ask("b", "mossy"), 429);
+
+  // moderators stay out of ones they're part of, and can't read what's said about them
+  await ask("a", "mod-1");
+  assert.deepEqual([(await list("m")).length, await vote("m", 5, false)], [0, 403]);
+  const say = async (who: string, at: string, text = "hmm") => (await call("POST", "/notes/" + at, who, { text })).status, read = async (who: string, at: string) => (await call("GET", "/notes/" + at, who));
+  assert.deepEqual([await say("n", "username/5"), await say("n", "username/5", " "), await say("m", "username/5"), await say("a", "username/5"), await say("n", "username/99")], [201, 400, 403, 403, 403]);
+  assert.deepEqual([(await read("o", "username/5")).data.map((n: any) => n.by + " " + n.text), (await read("m", "username/5")).status, (await read("a", "username/5")).status], [["mod-2 hmm"], 403, 403]);
+  await call("POST", "/people/mod-1/report", "b", { reason: "Spam" });
+  assert.deepEqual([await say("n", "person/m"), await say("m", "person/m"), (await call("GET", "/reports", "n")).data[0].notes], [201, 403, 1]);
   close();
 });
 

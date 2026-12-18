@@ -1,12 +1,12 @@
 // The Reports page, for moderators
 import { api } from "./account/account.ts";
-import { $, personLink, ago, esc, leave, show } from "./page.ts";
+import { $, ago, esc, icon, leave, personLink, show } from "./page.ts";
 
 const { data: me } = await api("/me");
 if (!me.name) await leave("/account?next=/reports");
 show(me);
 
-const nothing = `<p class="quiet">Nothing to look at.</p>`;
+const nothing = `<p class="quiet">No reports.</p>`;
 const { data, error } = await api("/reports");
 if (error) $("list").textContent = error;
 else if (!data.length) $("list").innerHTML = nothing;
@@ -23,6 +23,62 @@ const what = (r: any) => (({
 }) as Record<string, () => string>)[r.kind]!();
 const removeWord: Record<string, string> = { comment: "Delete", post: "Delete", program: "Delete", person: "Clear profile", team: "Delete", suggestion: "Delete" };
 
+// what moderators say to each other, loaded when you open it
+const talk = (row: HTMLElement, kind: string, target: string, count: number) => {
+  const box = document.createElement("details"), at = `/notes/${kind}/${encodeURIComponent(target)}`;
+  box.className = "talk";
+  box.innerHTML = `<summary class="btn"><span>${icon("message-circle")}<span>Discussion${count ? " " + count : ""}</span></span></summary><div></div>
+    <form><textarea name="text" rows="2" maxlength="2000" aria-label="Comment" required></textarea><button class="btn btn-second can-load"><span>Send</span></button></form><p class="account-error" role="alert"></p>`;
+  const form = box.querySelector("form")!, b = form.querySelector("button")!, problem = box.querySelector("[role=alert]")!;
+  const load = async () => {
+    const { data, error } = await api(at);
+    problem.textContent = error;
+    if (error) return;
+    box.querySelector("summary span span")!.textContent = "Discussion" + (data.length ? " " + data.length : "");
+    box.querySelector("div")!.innerHTML = data.map((n: any) => `<div class="comment"><div class="comment-body"><div class="comment-top"><span>${n.by ? person(n.by) : "Deleted account"}</span><span class="quiet">${ago(new Date(n.created))}</span></div><p class="said">${esc(n.text)}</p></div></div>`).join("");
+  };
+  box.ontoggle = () => { if (box.open) void load(); };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (b.classList.contains("is-loading")) return;
+    b.classList.add("is-loading");
+    const { error } = await api(at, { text: form.text.value });
+    b.classList.remove("is-loading");
+    problem.textContent = error;
+    if (!error) { form.reset(); await load(); }
+  };
+  row.querySelector(".comment-body")!.append(box);
+};
+
+const date = (n: number) => new Date(n).toLocaleDateString(undefined, { dateStyle: "long" });
+const usernames = async () => {
+  const { data } = await api("/usernames");
+  if (!Array.isArray(data)) return;
+  $("usernames-box").hidden = !data.length;
+  $("usernames").replaceChildren(...data.map((r: any) => {
+    const row = document.createElement("article"), mine = r.votes.find((v: any) => v.name === me.name)?.yes;
+    row.className = "comment";
+    row.innerHTML = `<div class="comment-body">
+      <div class="comment-top"><span>${person(r.by)} wants ${person(r.name)}</span><span class="quiet">${ago(new Date(r.created))}</span></div>
+      <p class="said">${esc(r.why)}</p>
+      <ul class="quiet"><li>Last used ${date(r.used)}</li><li>Joined ${date(r.joined)}</li><li>${r.programs} ${r.programs === 1 ? "program" : "programs"}</li>${r.votes.map((v: any) => `<li><b>${v.yes ? "Yes" : "No"}</b>: ${esc(v.name)}</li>`).join("")}</ul>
+      ${r.ready ? `<p>Changes hands after ${date(r.ready)}</p>` : `<div class="program-do">${[["yes", "Yes", 1], ["no", "No", 0]].map(([value, word, n]) => `<button class="btn btn-second can-load${mine === n ? " is-selected" : ""}" value="${value}" aria-pressed="${mine === n}"><span>${word}</span></button>`).join("")}</div>`}
+      <p class="account-error" role="alert"></p>
+    </div>`;
+    if (!r.ready) row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
+      const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
+      if (!b || row.querySelector(".is-loading")) return;
+      b.classList.add("is-loading");
+      const { error } = await api(`/usernames/${r.id}/vote`, { yes: b.value === "yes" });
+      b.classList.remove("is-loading");
+      if (error) row.querySelector("[role=alert]")!.textContent = error;
+      else await usernames();
+    };
+    talk(row, "username", String(r.id), r.notes);
+    return row;
+  }));
+};
+
 const suspended = async () => {
   const { data } = await api("/suspensions");
   $("locked").hidden = !data.length;
@@ -31,7 +87,7 @@ const suspended = async () => {
     <div>${person(s.name)} <span class="quiet">${s.until ? "Until " + new Date(s.until).toLocaleDateString(undefined, { dateStyle: "long" }) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}</span></div>
     <button class="btn btn-second can-load" value="${esc(s.name)}"><span>Lift</span></button></li>`).join("");
 };
-if (me.moderator) suspended();
+if (me.moderator) { suspended(); usernames(); }
 $("suspended").onclick = async (e: Event) => {
   const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
   if (!b || b.classList.contains("is-loading")) return;
@@ -59,7 +115,7 @@ for (const r of Array.isArray(data) ? data : []) {
   const said = row.querySelector<HTMLElement>(".said")!;
   said.textContent = r.text ?? "";
   said.hidden = !r.text;
-  said.style.whiteSpace = "pre-wrap";
+  talk(row, r.kind, r.target, r.notes);
   row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
     const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
     if (!b || b.classList.contains("is-loading")) return;

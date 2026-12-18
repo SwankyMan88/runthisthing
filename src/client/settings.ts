@@ -40,6 +40,23 @@ form("username", async get => {
   const { error } = await api("/username", { name: get("name") });
   return error ? { error } : { done: `Check ${session.user.email} to okay it.` };
 });
+// one at a time, so the boxes turn into a Cancel button while you wait
+const showRequest = async () => {
+  const { data } = await api("/usernames/mine"), asked = !!data.name, box = $("request");
+  box.hidden = !me.name;
+  for (const label of box.querySelectorAll("label")) { label.hidden = asked; label.lastElementChild.disabled = asked; }
+  $("request-now").hidden = !asked;
+  $("request-now").textContent = !asked ? "" : `@${data.name} · ` + (data.ready ? `Yours after ${new Date(data.ready).toLocaleDateString(undefined, { dateStyle: "long" })} unless they come back` : "Waiting for moderators");
+  box.querySelector(".btn span").textContent = asked ? "Cancel" : "Request";
+  box.dataset.asked = asked ? "yes" : "";
+};
+void showRequest();
+form("request", async get => {
+  const { error } = $("request").dataset.asked ? await api("/usernames/mine", undefined, "DELETE") : await api("/usernames", { name: get("name"), why: get("why") });
+  if (error) return { error };
+  $("request").reset();
+  await showRequest();
+});
 form("email", async get => {
   const { error } = await api("/auth/change-email", { newEmail: get("email"), callbackURL: location.pathname });
   return error ? { error } : { done: `Check ${session.user.email} to okay it.` };

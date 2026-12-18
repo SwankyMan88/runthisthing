@@ -5,13 +5,14 @@ import { env, waitUntil } from "cloudflare:workers";
 import express, { type ErrorRequestHandler, type Request } from "express";
 import { makeAuth } from "./auth.ts";
 import { asHtml, asText, type Email } from "./email.ts";
-import { alertModerators, cleanUp } from "./chores.ts";
+import { alertModerators, cleanUp, giveUsernames } from "./chores.ts";
 import { comments } from "./routes/comments.ts";
 import { people } from "./routes/people.ts";
 import { posts } from "./routes/posts.ts";
 import { programs } from "./routes/programs.ts";
 import { reports, suspended } from "./routes/reports.ts";
 import { notifications } from "./routes/notifications.ts";
+import { usernames } from "./routes/usernames.ts";
 import { teams } from "./routes/teams.ts";
 
 // previews on Cloudflare don't have these, so nothing can count on them until it's used
@@ -54,7 +55,7 @@ app.use("/api/programs", programs(env.DB, userId)); // reads bigger requests tha
 app.use(express.json());
 app.use("/api/programs", comments(env.DB, userId, "program"));
 app.use("/api/posts", posts(env.DB, userId), comments(env.DB, userId, "post"));
-app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), teams(env.DB, userId));
+app.use("/api", people(env.DB, userId, { site: env.SITE!, send }), reports(env.DB, userId), notifications(env.DB, userId), teams(env.DB, userId), usernames(env.DB, userId, { site: env.SITE!, send }));
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Nothing here." }); });
 app.use((_req, res) => { res.status(404).type("text").send("Page not found."); }); // TODO: a real page
@@ -80,5 +81,5 @@ export default {
     }
     return (node as { fetch: Function }).fetch(req, ...rest);
   },
-  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? cleanUp(env.DB) : alertModerators(env.DB, env.SITE!, send),
+  scheduled: ({ cron }: { cron: string }) => cron === "0 9 * * *" ? Promise.all([cleanUp(env.DB), giveUsernames(env.DB)]) : alertModerators(env.DB, env.SITE!, send),
 };

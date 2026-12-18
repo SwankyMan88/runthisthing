@@ -548,7 +548,7 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 #sure label { margin-bottom: 12px; }
 .ask form > :not(.btn) { flex: 1 0 100%; box-sizing: border-box; }
 .ask-name { margin-bottom: 8px; }
-.ask textarea { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }
+:is(.ask, .account, .talk) textarea { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: none; color: inherit; font: inherit; }
 
 /* only icons when the words don't fit */
 .program-tabs { container: tabs / inline-size; }
@@ -716,6 +716,14 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .account .btn { min-height: 44px; }
 .account .link { justify-self: center; padding: 4px; }
 .account p { overflow-wrap: anywhere; }
+.account textarea { margin: 0; font-weight: normal; }
+.account :is(p, label)[hidden] { display: none; }
+.said { white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk { margin-left: -8px; }
+.talk summary { width: fit-content; list-style: none; }
+.talk summary::-webkit-details-marker { display: none; }
+.talk > :not(summary) { margin-left: 8px; }
+.talk form { display: flex; align-items: end; gap: 8px; margin-top: 4px; }
 .account-error { font-weight: 600; }
 .account-error:empty { display: none; }
 .settings .account { margin: 0 0 32px; }

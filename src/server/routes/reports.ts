@@ -14,12 +14,13 @@ export const suspended = (db: D1Database, userId: (req: Request) => Promise<stri
   res.status(403).json({ error: `Your account is suspended${found.until ? " until " + new Date(found.until).toLocaleDateString("en-US", { dateStyle: "long" }) : ""}.` });
 };
 
+export const moderatorFrom = (db: D1Database, userId: (req: Request) => Promise<string | undefined>) => async (req: Request) => {
+  const me = await userId(req);
+  return me && await db.prepare("SELECT 1 FROM moderators WHERE person = ?").bind(me).first() ? me : undefined;
+};
+
 export function reports(db: D1Database, userId: (req: Request) => Promise<string | undefined>) {
-  const router = Router();
-  const moderator = async (req: Request) => {
-    const me = await userId(req);
-    return me && await db.prepare("SELECT 1 FROM moderators WHERE person = ?").bind(me).first() ? me : undefined;
-  };
+  const router = Router(), moderator = moderatorFrom(db, userId);
 
   // who reported stays private, even here. TODO: pages once there are more than 100 at a time
   router.get("/reports", async (req, res) => {
@@ -30,7 +31,7 @@ export function reports(db: D1Database, userId: (req: Request) => Promise<string
         coalesce(c.text, w.text, iif(o.nick = '', o.bio, trim(o.nick || char(10) || o.bio, char(10))), t.bio, s.note) AS text, coalesce(p.name, o.name, t.name) AS name,
         coalesce(${name("c.author")}, ${name("w.author")}, ${name("p.owner")}, ${name("s.person")}, ${name("(SELECT person FROM team_members WHERE team = t.id AND role = 'leader')")},
           ${name("(SELECT person FROM evidence WHERE kind = r.kind AND target = r.target ORDER BY id DESC LIMIT 1)")}) AS by,
-        EXISTS (SELECT 1 FROM evidence WHERE kind = r.kind AND target = r.target) AS saved, s.program AS suggestedTo,
+        EXISTS (SELECT 1 FROM evidence WHERE kind = r.kind AND target = r.target) AS saved, (SELECT count(*) FROM notes WHERE kind = r.kind AND target = r.target) AS notes, s.program AS suggestedTo,
         c.program AS onProgram, c.post AS onPost, c.deleted, (r.kind <> 'site' AND c.id IS NULL AND w.id IS NULL AND p.id IS NULL AND o.id IS NULL AND t.id IS NULL AND s.id IS NULL) AS gone
       FROM reports r
         LEFT JOIN comments c ON r.kind = 'comment' AND c.id = CAST(r.target AS INTEGER)
