@@ -15,10 +15,13 @@ import { teams } from "./routes/teams.ts";
 // previews on Cloudflare don't have these, so nothing can count on them until it's used
 const local = env.SITE?.startsWith("http://localhost:");
 
-// TODO: real emails, before anyone can sign up
+// on your own computer they only show up in the server's window
+const escape = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const send = async (to: string, subject: string, text: string) => {
-  if (!local) throw new Error("Emails aren't set up yet");
-  console.log(`\nEmail to ${to}\n${subject}\n\n${text}\n`);
+  if (local) return console.log(`\nEmail to ${to}\n${subject}\n\n${text}\n`);
+  if (!env.EMAIL) throw new Error("Emails aren't set up here");
+  const html = escape(text).replace(/https?:\/\/\S+/g, url => `<a href="${url}">${url}</a>`).replace(/\n/g, "<br>");
+  await env.EMAIL.send({ from: { email: "noreply@runthisthing.com", name: "RunThisThing" }, to, subject, text, html: `<p>${html}</p>` });
 };
 
 let made: ReturnType<typeof makeAuth> | undefined;
