@@ -53,4 +53,5 @@ export const cleanUp = (db: D1Database, now = Date.now()) => db.batch([
   db.prepare(`DELETE FROM "rateLimit" WHERE lastRequest < ?`).bind(now - day),
   db.prepare("DELETE FROM evidence WHERE created < ?").bind(now - 396 * day),
   db.prepare("DELETE FROM suspensions WHERE until < ?").bind(now),
+  db.prepare("DELETE FROM votes WHERE kind IN ('suspend', 'lift') AND target NOT IN (SELECT person FROM suspensions)"),
 ]);

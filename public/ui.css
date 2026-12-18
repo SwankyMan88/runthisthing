@@ -719,6 +719,8 @@ svg.tiny-thumb:has(> use) { width: 24px; height: 24px; padding: 4px; }
 .account textarea { margin: 0; font-weight: normal; }
 .account :is(p, label)[hidden] { display: none; }
 .said { white-space: pre-wrap; overflow-wrap: anywhere; }
+:is(#list, #suspended, #usernames) .comment-top { flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+.comment-top + .program-do { margin-top: 8px; }
 .talk { margin-left: -8px; }
 .talk summary { width: fit-content; list-style: none; }
 .talk summary::-webkit-details-marker { display: none; }

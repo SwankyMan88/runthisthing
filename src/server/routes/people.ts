@@ -3,7 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
-import { report } from "../things.ts";
+import { things, report } from "../things.ts";
 import { unread } from "./notifications.ts";
 import { by, card, img, likeFrom } from "./programs.ts";
 import { nameRule } from "../../address.ts";
@@ -23,13 +23,16 @@ const nickFrom = (nick: unknown) => {
 
 type Setup = { site: string; send: (to: string, email: Email) => Promise<void> };
 
+// who made the thing in a report, so moderators don't get a badge for ones about them
+const madeBy = `CASE r.kind ${Object.entries(things).map(([kind, t]) => `WHEN '${kind}' THEN (SELECT ${t.who} FROM ${t.table} x WHERE ${t.where.replace("?1", "r.target")})`).join(" ")} END`;
+
 export function people(db: D1Database, userId: (req: Request) => Promise<string | undefined>, { site, send }: Setup) {
   const router = Router();
 
   router.get("/me", async (req, res) => {
     const id = await userId(req);
     const person = id && await db.prepare(`SELECT name, nick, (SELECT ${img} FROM programs p WHERE p.id = people.picture) AS img, EXISTS (SELECT 1 FROM moderators WHERE person = people.id) AS moderator,
-      iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL))
+      iif(id IN (SELECT person FROM moderators), (SELECT count(*) FROM (SELECT DISTINCT kind, target FROM reports WHERE closed IS NULL) r WHERE ${madeBy} IS NOT people.id)
         + (SELECT count(*) FROM username_requests r WHERE closed IS NULL AND approved IS NULL AND people.id NOT IN (person, owner) AND NOT EXISTS (SELECT 1 FROM votes WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND person = people.id)), 0) AS reports FROM people WHERE id = ?`).bind(id).first();
     if (id) await db.prepare(`UPDATE "user" SET active = ?2 WHERE id = ?1 AND (coalesce(active, 0) < ?2 - 86400000 OR active < (SELECT max(approved) FROM username_requests WHERE owner = ?1 AND closed IS NULL))`).bind(id, Date.now()).run();
     if (!person) return void res.json({ signedIn: !!id });

@@ -29,6 +29,7 @@ function fakeD1(db: DatabaseSync) {
     now: () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
   });
   return { prepare, batch: async (all: any[]) => {
+    assert.ok(all.length, "D1 doesn't allow an empty batch");
     db.exec("BEGIN");
     try { const done = all.map(s => s.now()); db.exec("COMMIT"); return done; }
     catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -534,7 +535,15 @@ test("moderators", async () => {
   db.exec(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('b', '', 'b@x', 1, 0, 0), ('c', '', 'c@x', 1, 0, 0)`);
   await report("a", "/people/mossy/report", "Under 13");
   await report("a", "/people/newperson/report", "Under 13");
-  assert.deepEqual([await act("c", "person", "b", "account"), await act("c", "person", "c", "account")], [200, 200]);
+  db.exec("INSERT INTO people (id, name) VALUES ('n', 'mod-2'); INSERT INTO moderators (person) VALUES ('n')");
+  assert.deepEqual([await act("c", "person", "b", "account"), await act("c", "person", "b", "account"), await act("c", "person", "c", "account"), await act("n", "person", "c", "account")], [200, 200, 403, 403]);
+  assert.deepEqual([(await call("GET", "/people/mossy")).status, (await list()).data.map((r: any) => [r.name, r.votes])], [200, [["mossy", ["newperson"]]]]); // one isn't enough, and you don't see your own
+  assert.deepEqual([(await call("GET", "/me", "c")).data.reports, (await call("GET", "/me", "n")).data.reports], [1, 2]);
+  await call("POST", "/reports/person/b", "c", { remove: "account", yes: false });
+  await act("n", "person", "b", "account");
+  assert.equal((await call("GET", "/people/mossy")).status, 200);
+  assert.deepEqual((await call("GET", "/notes/person/b", "n")).data.map((n: any) => n.by + " " + n.text), ["newperson Voted to delete the account", "newperson Took back a vote to delete the account", "mod-2 Voted to delete the account"]);
+  assert.equal(await act("c", "person", "b", "account"), 200);
   assert.deepEqual(db.prepare('SELECT id FROM "user"').all().map((r: any) => r.id), ["c"]);
   assert.deepEqual([(await call("GET", "/people/mossy")).status, (await call("GET", "/people/newperson")).status], [404, 200]);
   close();
@@ -549,6 +558,9 @@ test("requesting sites for programs", async () => {
   const [r, ...more] = (await call("GET", "/reports", "c")).data;
   assert.deepEqual([r.kind, r.target, r.count, r.gone, more.length], ["site", "i.example.com", 2, 0, 0]);
   assert.deepEqual(r.said.map((s: any) => s.details).sort(), ["http://i.example.com/c.png", "https://i.example.com/b.png"]);
+  const allow = async (who: string, yes: unknown, host = "i.example.com") => (await call("POST", `/sites/${host}/vote`, who, { yes })).status;
+  assert.deepEqual([await allow("a", true), await allow("c", 1), await allow("c", true, "x.com"), await allow("c", true)], [403, 400, 409, 200]);
+  assert.deepEqual((await call("GET", "/reports", "c")).data[0].votes, ["newperson"]);
   assert.deepEqual([(await call("POST", "/reports/site/i.example.com", "c", { remove: false })).status, (await call("GET", "/reports", "c")).data.length], [200, 0]);
   for (let i = 0; i < 20; i++) await ask("a", `https://s${i}.example.com/`);
   assert.equal(await ask("a", "https://more.example.com/"), 429);
@@ -675,14 +687,31 @@ test("suspending people and resetting names", async () => {
   db.exec("UPDATE suspensions SET until = 1");
   assert.equal((await post("a")).status, 201); // it ran out
 
+  db.exec("INSERT INTO people (id, name) VALUES ('n', 'mod-2'); INSERT INTO moderators (person) VALUES ('n')");
+  const lift = async (who: string, id: string, yes = true, action = "lift") => (await call("POST", "/suspensions/" + id, who, { action, yes })).status;
   await act("person", "b", { suspend: 0 });
-  assert.deepEqual([(await post("b")).data.error, (await call("DELETE", "/suspensions/mossy", "b")).status], ["Your account is suspended.", 403]);
-  await call("DELETE", "/suspensions/mossy", "c");
-  assert.equal((await post("b")).status, 201);
+  assert.deepEqual([(await post("b")).data.error, await lift("b", "b")].map(String).map(s => s.replace(/until .*/, "until")), ["Your account is suspended until", "403"]);
+  const left = () => { const s = db.prepare("SELECT until FROM suspensions WHERE person = 'b'").get() as any; return s && (s.until === null ? "forever" : Math.round((s.until - Date.now()) / 86400000)); };
+  assert.equal(left(), 30); // the first vote for until lifted gives 30 days
+  assert.deepEqual((await call("GET", "/suspensions", "n")).data.find((s: any) => s.id === "b").forever, ["newperson"]);
+  assert.equal(await lift("n", "b"), 200);
+  assert.equal(left(), 30); // it isn't theirs, so that's only a vote
+  assert.equal(await lift("n", "b", false), 200);
+  assert.deepEqual([await lift("n", "b", true, "forever"), left(), (await post("b")).data.error], [200, "forever", "Your account is suspended."]);
+  assert.deepEqual([await lift("n", "b", true, "forever"), await lift("c", "b"), left()], [409, 200, "forever"]);
+  // a shorter one can't be used to get around that
+  const reopen = () => db.exec("UPDATE reports SET closed = NULL WHERE target = 'b'");
+  reopen();
+  assert.deepEqual([(await act("person", "b", { suspend: 1 })).status, left()], [200, "forever"]);
+  assert.deepEqual([await lift("n", "b"), (await post("b")).status], [200, 201]);
+  // one you gave yourself is yours to end
+  reopen();
+  await act("person", "b", { suspend: 7 });
+  assert.deepEqual([left(), await lift("c", "b"), left()], [7, 200, undefined]);
 
   // never a moderator
   await call("POST", "/people/newperson/report", "a", { reason: "Spam" });
-  await act("person", "c", { suspend: 0 });
+  await call("POST", "/reports/person/c", "n", { suspend: 0 });
   assert.equal((await post("c")).status, 201);
 
   await call("POST", "/people/orbitkid/report", "b", { reason: "The name or bio isn't appropriate" });

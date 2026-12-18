@@ -79,35 +79,49 @@ const usernames = async () => {
   }));
 };
 
+/** A button for something that takes 2 moderators. Pressing it again takes your vote back */
+const voteButton = (value: string, word: string, votes: string[], kind = "btn-second") => `<button class="btn ${kind} can-load${votes.includes(me.name) ? " is-selected" : ""}" value="${value}" aria-pressed="${votes.includes(me.name)}"${votes.length ? ` title="${votes.join(", ")}"` : ""}><span>${word}${votes.length ? ` (${votes.length} of 2)` : ""}</span></button>`;
+
 const suspended = async () => {
   const { data } = await api("/suspensions");
-  $("locked").hidden = !data.length;
   if (!Array.isArray(data)) return;
-  $("suspended").innerHTML = data.map((s: any) => `<li><span class="avatar" aria-hidden="true">${esc(s.name[0].toUpperCase())}</span>
-    <div>${person(s.name)} <span class="quiet">${s.until ? "Until " + new Date(s.until).toLocaleDateString(undefined, { dateStyle: "long" }) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}</span></div>
-    <button class="btn btn-second can-load" value="${esc(s.name)}"><span>Lift</span></button></li>`).join("");
+  $("locked").hidden = !data.length;
+  $("suspended").replaceChildren(...data.map((s: any) => {
+    const row = document.createElement("article");
+    row.className = "comment";
+    row.innerHTML = `<div class="comment-body">
+      <div class="comment-top"><span>${person(s.name)}</span><span class="quiet">${s.until ? "Until " + date(s.until) : "Until lifted"}${s.by ? " by " + esc(s.by) : ""}</span></div>
+      <div class="program-do">${voteButton("lift", "Lift", s.lift)}${s.until ? voteButton("forever", "Until lifted", s.forever) : ""}</div>
+      <p class="account-error" role="alert"></p>
+    </div>`;
+    row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
+      const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
+      if (!b || row.querySelector(".is-loading")) return;
+      b.classList.add("is-loading");
+      const { error } = await api(`/suspensions/${encodeURIComponent(s.id)}`, { action: b.value, yes: b.ariaPressed !== "true" });
+      b.classList.remove("is-loading");
+      if (error) row.querySelector("[role=alert]")!.textContent = error;
+      else await suspended();
+    };
+    talk(row, "person", s.id, s.notes);
+    return row;
+  }));
 };
 if (me.moderator) { suspended(); usernames(); }
-$("suspended").onclick = async (e: Event) => {
-  const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
-  if (!b || b.classList.contains("is-loading")) return;
-  b.classList.add("is-loading");
-  await api(`/suspensions/${encodeURIComponent(b.value)}`, undefined, "DELETE");
-  suspended();
-};
 
 for (const r of Array.isArray(data) ? data : []) {
   const row: HTMLElement = $("list").appendChild(document.createElement("article"));
   row.className = "comment";
   row.innerHTML = `<div class="comment-body">
     <div class="comment-top"><span>${r.gone || r.deleted ? `Already gone${r.by ? `, by ${person(r.by)}` : ""}` : what(r)}</span>
-      <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}</span></div>
+      <span class="quiet">${r.count} ${r.kind === "site" ? "request" : "report"}${r.count === 1 ? "" : "s"} · ${ago(new Date(r.last))}${r.saved ? " · Copy saved" : ""}${r.kind === "site" && r.votes.length >= 2 ? " · Approved, not added yet" : ""}</span></div>
     <p class="said"></p>
     <ul class="quiet">${r.said.map((s: any) => `<li><b>${esc(s.reason)}</b>${s.details ? ": " + esc(s.details) : ""}</li>`).join("")}</ul>
     <div class="program-do">
       ${r.gone || r.deleted || r.kind === "site" ? "" : `<button class="btn btn-danger can-load" value="remove"><span>${removeWord[r.kind]}</span></button>`}
-      ${r.kind === "person" && !r.gone ? `<button class="btn btn-danger can-load" value="account"><span>Delete account</span></button><button class="btn btn-second can-load" value="name"><span>Reset username</span></button>` : ""}
+      ${r.kind === "person" && !r.gone ? `${voteButton("account", "Delete account", r.votes, "btn-danger")}<button class="btn btn-second can-load" value="name"><span>Reset username</span></button>` : ""}
       ${r.kind === "site" || ((r.gone || r.deleted) && !r.by) ? "" : `<button class="btn btn-second can-load" value="suspend"><span>Suspend</span></button>`}
+      ${r.kind === "site" ? voteButton("allow", "Allow", r.votes) : ""}
       <button class="btn btn-second can-load" value="keep"><span>${r.gone || r.deleted || r.kind === "site" ? "Close" : "Keep it"}</span></button>
     </div>
     <p class="account-error" role="alert"></p>
@@ -119,15 +133,24 @@ for (const r of Array.isArray(data) ? data : []) {
   row.querySelector<HTMLElement>(".program-do")!.onclick = async e => {
     const b = (e.target as Element).closest<HTMLButtonElement>(".btn");
     if (!b || b.classList.contains("is-loading")) return;
+    if (b.value === "allow" || b.value === "account" && b.ariaPressed === "true") {
+      b.classList.add("is-loading");
+      const yes = b.ariaPressed !== "true";
+      const { error } = await (b.value === "allow" ? api(`/sites/${encodeURIComponent(r.target)}/vote`, { yes }) : api(`/reports/person/${encodeURIComponent(r.target)}`, { remove: "account", yes }));
+      if (!error) return location.reload();
+      b.classList.remove("is-loading");
+      row.querySelector("[role=alert]")!.textContent = error;
+      return;
+    }
     const remove = ["account", "name"].includes(b.value) ? b.value : b.value === "remove", only = b.value === "suspend", form = $("sure").querySelector("form"), send: Record<string, unknown> = { remove };
     if (b.value !== "keep") {
-      $("sure-text").textContent = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `Delete ${r.name}'s account and everything they made? You can't undo this.`
+      $("sure-text").textContent = only ? `Suspend ${r.kind === "person" ? r.name ?? r.by : r.by}?` : remove === "account" ? `${r.votes.length ? "Delete" : "Vote to delete"} ${r.name}'s account and everything they made? You can't undo this.`
         : remove === "name" ? `Give ${r.name} a random username?` : r.kind === "person" ? `Clear ${r.name}'s nickname, picture, banner and bio?` : `Delete this ${r.kind} for everyone? You can't undo this.`;
-      $("sure-do").textContent = only ? "Suspend" : remove === "account" ? "Delete account" : remove === "name" ? "Reset username" : removeWord[r.kind];
+      $("sure-do").textContent = only ? "Suspend" : remove === "account" ? r.votes.length ? "Delete account" : "Vote" : remove === "name" ? "Reset username" : removeWord[r.kind];
       form.reset();
       form.suspend.required = only;
       form.suspend.options[0].text = only ? "" : "No";
-      $("length").hidden = remove === "account";
+      $("length").hidden = remove === "account" && r.votes.length > 0; // it's about to be gone
       $("copy").hidden = !!(r.gone || r.deleted);
       $("sure").returnValue = "";
       $("sure").showModal();
@@ -137,9 +160,10 @@ for (const r of Array.isArray(data) ? data : []) {
       send.copy = form.copy.checked;
     }
     b.classList.add("is-loading");
-    const { error } = await api(`/reports/${r.kind}/${encodeURIComponent(r.target)}`, send);
+    const { data: did, error } = await api(`/reports/${r.kind}/${encodeURIComponent(r.target)}`, send);
     b.classList.remove("is-loading");
     if (error) row.querySelector("[role=alert]")!.textContent = error;
+    else if (did.waiting) return location.reload();
     else { row.remove(); suspended(); }
     if (!$("list").children.length) $("list").innerHTML = nothing;
   };

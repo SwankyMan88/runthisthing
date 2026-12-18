@@ -4,11 +4,12 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { Router, type Request } from "express";
 import type { Email } from "../email.ts";
 import { things } from "../things.ts";
+import { needed } from "../votes.ts";
 import { badText, textFrom } from "./comments.ts";
 import { moderatorFrom } from "./reports.ts";
 
 const day = 86400000;
-export const needed = 2, wait = 30 * day;
+export const wait = 30 * day;
 /** How many moderators voted each way on r. Only counts people who are still moderators */
 const count = (yes: 0 | 1) => `(SELECT count(*) FROM votes JOIN moderators USING (person) WHERE kind = 'username' AND target = CAST(r.id AS TEXT) AND yes = ${yes})`;
 
@@ -95,7 +96,7 @@ export function usernames(db: D1Database, userId: (req: Request) => Promise<stri
   };
   const allowed = async (req: Request<{ kind: string; target: string }>) => {
     const me = await moderator(req as unknown as Request), { kind, target } = req.params;
-    const real = me && await db.prepare("SELECT 1 FROM reports WHERE kind = ?1 AND target = ?2 UNION SELECT 1 FROM username_requests WHERE ?1 = 'username' AND CAST(id AS TEXT) = ?2").bind(kind, target).first();
+    const real = me && await db.prepare("SELECT 1 FROM reports WHERE kind = ?1 AND target = ?2 UNION SELECT 1 FROM username_requests WHERE ?1 = 'username' AND CAST(id AS TEXT) = ?2 UNION SELECT 1 FROM suspensions WHERE ?1 = 'person' AND person = ?2").bind(kind, target).first();
     return real && !(await about(kind, target)).includes(me) ? me : undefined;
   };
 
