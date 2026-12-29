@@ -76,12 +76,13 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     res.json({});
   });
 
+  const taken = { error: "That username is taken." };
   // the username only counts the first time. After that it takes an email, below
   router.put("/me", async (req, res) => {
     const id = await userId(req);
     if (!id) return void res.status(401).json({ error: "Sign in first." });
     const { name, picture, banner, effect } = req.body ?? {}, bio = cleanBio(req.body?.bio), nick = nickFrom(req.body?.nick ?? "");
-    const problem = await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(id).first() ? "" : usernameError(name);
+    const first = !await db.prepare("SELECT 1 FROM people WHERE id = ?").bind(id).first(), problem = first ? usernameError(name) : "";
     if (problem) return void res.status(400).json({ error: problem });
     if (nick === undefined) return void res.status(400).json({ error: "That nickname doesn't work. Try another." });
     if (bio === undefined) return void res.status(400).json({ error: "That bio is too long." });
@@ -89,12 +90,13 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     const now = Date.now(), beta = isBeta(now), had = effect && await db.prepare("SELECT joined FROM people WHERE id = ? AND paid > ?").bind(id, now).first<{ joined: number }>();
     if (effect && !had) return void res.status(403).json({ error: "Upgrade to use nickname colors and effects." });
     if (effect?.startsWith("beta") && !isBeta(had.joined)) return void res.status(403).json({ error: "Only beta testers can use that color." });
+    if (first && await db.prepare("SELECT 1 FROM teams WHERE name = ?").bind(name).first()) return void res.status(409).json(taken);
     try {
       const { meta } = await db.prepare("UPDATE people SET nick = ?, bio = ? WHERE id = ?").bind(nick, bio, id).run();
       if (!meta.changes) await db.prepare("INSERT INTO people (id, name, nick, bio, joined, paid, promo) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, name, nick, bio, now, beta ? 8640000000000000 : 0, beta ? "beta tester" : null).run();
     } catch (error) {
       if (!String(error).includes("UNIQUE")) throw error;
-      return void res.status(409).json({ error: "That username is taken." });
+      return void res.status(409).json(taken);
     }
     if (typeof effect === "string") await db.prepare("UPDATE people SET effect = ? WHERE id = ?").bind(effect, id).run();
     for (const [column, program] of [["picture", picture], ["banner", banner]]) {
@@ -106,12 +108,11 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
   });
 
   const hash = (token: unknown) => createHash("sha256").update(String(token)).digest("hex");
-  const taken = { error: "That username is taken." };
   router.post("/username", async (req, res) => {
     const id = await userId(req), name = req.body?.name, problem = usernameError(name);
     if (problem) return void res.status(400).json({ error: problem });
     const me = await db.prepare(`SELECT u.email, o.name, (SELECT count(*) FROM verification WHERE identifier = 'username:' || o.id AND expiresAt > ?2) AS sent,
-      EXISTS (SELECT 1 FROM people WHERE name = ?3 AND id <> o.id) AS taken FROM people o JOIN "user" u ON u.id = o.id WHERE o.id = ?1`)
+      EXISTS (SELECT 1 FROM people WHERE name = ?3 AND id <> o.id UNION SELECT 1 FROM teams WHERE name = ?3) AS taken FROM people o JOIN "user" u ON u.id = o.id WHERE o.id = ?1`)
       .bind(id ?? "", new Date().toISOString(), name).first<{ email: string; name: string; sent: number; taken: number }>();
     if (!me) return void res.status(401).json({ error: "Sign in first." });
     if (me.taken) return void res.status(409).json(taken);
@@ -135,7 +136,7 @@ export function people(db: D1Database, userId: (req: Request) => Promise<string 
     if (!asked) return void res.status(403).json(old);
     try {
       const [done] = await db.batch([
-        db.prepare("UPDATE people SET name = ?1 WHERE id = ?2 AND EXISTS (SELECT 1 FROM verification WHERE id = ?3) AND NOT EXISTS (SELECT 1 FROM suspensions WHERE person = ?2 AND (until IS NULL OR until > ?4))")
+        db.prepare("UPDATE people SET name = ?1 WHERE id = ?2 AND EXISTS (SELECT 1 FROM verification WHERE id = ?3) AND NOT EXISTS (SELECT 1 FROM teams WHERE name = ?1) AND NOT EXISTS (SELECT 1 FROM suspensions WHERE person = ?2 AND (until IS NULL OR until > ?4))")
           .bind(asked.value, asked.identifier.slice(9), id, now),
         db.prepare("DELETE FROM verification WHERE identifier = ?").bind(asked.identifier),
       ]);

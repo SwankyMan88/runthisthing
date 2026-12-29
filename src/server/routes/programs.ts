@@ -38,8 +38,8 @@ export const card = `p.id, p.name, p.updated, ${hidden}, ${img}, ${type}, ${by},
   (SELECT count(*) FROM developers WHERE program = p.id) AS developers`;
 
 const week = 7 * 86400000, perPage = 24;
-/** For LIKE ... ESCAPE '\': text with its % and _ taken literally, or "" when there's nothing to look for */
-export const likeFrom = (q: unknown) => typeof q === "string" && q.trim() && q.length <= 100 ? `%${q.trim().replace(/[\\%_]/g, "\\$&")}%` : "";
+/** For LIKE ... ESCAPE '\': text with its % and _ taken literally, "" when there's nothing to look for, or null when it's too long to be in any name */
+export const likeFrom = (q: unknown) => typeof q !== "string" || !q.trim() ? "" : q.length > 100 ? null : `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
 // TODO: Trending and Top look at every program. Save the totals once that's slow
 const trending = "(SELECT count(*) FROM likes WHERE program = p.id AND created > ?1) DESC,";
 const sorts = new Map<unknown, string>([["recent", ""], ["top", "likes DESC,"]]);
@@ -61,6 +61,8 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       db.prepare("DELETE FROM invites WHERE program = ? AND person = ?").bind(id, person),
       // it comes off any team the new owner isn't on
       db.prepare("DELETE FROM team_programs WHERE program = ?1 AND team NOT IN (SELECT team FROM team_members WHERE person = (SELECT owner FROM programs WHERE id = ?1))").bind(id),
+      // you can't give your own program a thumbs-up, so one from before doesn't count
+      db.prepare("DELETE FROM likes WHERE program = ?1 AND person = ?2 AND (program, person) IN (SELECT program, person FROM developers)").bind(id, person),
     ]);
     if (!owns!.meta.changes && !joined!.meta.changes) return void res.status(403).json({ error: "That invite was canceled." });
     res.json({});
@@ -106,8 +108,9 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
     const hidden = privateId(req.params.by);
     if (hidden) return void res.redirect("/program/" + hidden);
     const { results } = await db.prepare("SELECT id, name FROM programs WHERE private = 0 AND owner = (SELECT id FROM people WHERE name = ?) ORDER BY created").bind(req.params.by).all<{ id: string; name: string }>();
-    const found = results.find(p => slug(p.name) === req.params.slug.normalize());
-    res.redirect(found ? "/program/" + found.id : "/");
+    const [found, another] = results.filter(p => slug(p.name) === req.params.slug.normalize());
+    // "My Game" and "My Game!" have the same address, so there's no telling which one it was
+    res.redirect(another ? "/profile/" + req.params.by : found ? "/program/" + found.id : "/");
   });
 
   router.post("/", async (req, res) => {
@@ -167,7 +170,7 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       readCode(db, "SELECT code FROM programs WHERE id = ?", id),
       mine("SELECT 1 FROM developers WHERE program = ? AND person = ?"),
       mine("SELECT 1 FROM likes WHERE program = ? AND person = ?"),
-      mine("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND person = ?"),
+      mine("SELECT 1 FROM reports WHERE kind = 'program' AND target = ? AND person = ? AND closed IS NULL"),
     ]);
     if (!program) return void res.status(404).json({ error: "There's no program here. It might have been deleted." });
     const isOwner = program.owner === await person;
@@ -321,14 +324,16 @@ export function programs(db: D1Database, userId: (req: Request) => Promise<strin
       WHERE s.program = ? AND s.id = ?`).bind(id, n).first<{ person?: string; forkId: string; closed: number | null }>();
     if (!found) return void res.status(404).json({ error: "There's no suggestion here. It might have been taken back." });
     const me = await userId(req), isMine = found.person === me;
-    const reported = !!await db.prepare("SELECT 1 FROM reports WHERE kind = 'suggestion' AND target = ? AND person = ?").bind(n, me ?? "").first();
+    const reported = !!await db.prepare("SELECT 1 FROM reports WHERE kind = 'suggestion' AND target = ? AND person = ? AND closed IS NULL").bind(n, me ?? "").first();
     delete found.person;
     const [files, base] = found.closed ? [] : await Promise.all([readCode(db, "SELECT code FROM suggestions WHERE id = ?", n), readCode(db, "SELECT forked_code FROM programs WHERE id = ?", found.forkId)]);
     res.json({ ...found, isMine, reported, files: JSON.parse(files?.text ?? "{}"), base: JSON.parse(base?.text ?? "{}") });
   });
 
   router.post("/:id/suggestions/:n/report", async (req, res) => {
-    await report(db, res, "suggestion", req.params.n, await userId(req), req.body);
+    const { id, n } = req.params;
+    if (!await db.prepare("SELECT 1 FROM suggestions WHERE program = ? AND id = ?").bind(id, n).first()) return void res.status(404).json({ error: "There's no suggestion here. It might have been taken back." });
+    await report(db, res, "suggestion", n, await userId(req), req.body);
   });
 
   router.post("/:id/suggestions/:n/close", async (req, res) => {
