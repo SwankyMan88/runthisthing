@@ -174,7 +174,15 @@
 .example-top .tabs { flex: 1; flex-wrap: nowrap; margin: 0; }
 .example .code-screen { height: 440px; }
 .example [data-view="Editor"] > :is(.runner, .split), .example [data-view="Run"] > :is(.work, .split) { display: none; }
-.example [data-view="Run"] > .runner { width: 100%; }
+.example [data-view="Run"] > .runner, .example [data-view="Docs"] > .preview { width: 100%; }
+.example [data-view="Docs"] > :is(.work, .split, .runner) { display: none; }
+.goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 6px 16px; margin: 0 0 12px; padding: 0; list-style: none; }
+.goals li { display: flex; align-items: center; gap: 8px; }
+.goals svg { flex: none; width: 22px; height: 22px; color: var(--quiet); }
+.goals .is-done svg { color: var(--good); }
+.goals-end { margin: -4px 0 12px; }
+.goals-end:empty { display: none; }
+.goals-end a { color: inherit; }
 @container (max-width: 420px) {
   .example-top .word { display: none; }
   .example-top .btn-second { width: 36px; padding: 0; }
